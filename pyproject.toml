@@ -16,7 +16,7 @@ dependencies = [
 dev_agent_toolkit_mcp_client_cli = "dev_agent_toolkit_mcp_client.cli:main"
 
 [project.urls]
-Repository = "https://github.com/john-z-huang/dev-agent-toolkit"
+Repository = "https://github.com/john-z-huang/mcp-client-cli"
 
 [build-system]
 requires = ["hatchling"]

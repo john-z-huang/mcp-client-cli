@@ -1,32 +1,24 @@
-# dev_agent_toolkit_mcp_client
+# MCP Client CLI
 
 `dev_agent_toolkit_mcp_client` 是面向本地 STDIO MCP Server 的客户端，支持 macOS、Linux 和 Python 3.11 及更新版本。Shell、脚本和 Code Agent 通过 `dev_agent_toolkit_mcp_client_cli` 发起请求。Python 程序可导入同名发行包的客户端 API，两种方式共用注册表和请求逻辑。
 
 ## 安装
 
-在本项目目录执行以下命令，安装并验证 CLI。旧版本中以 `dev_agent_toolkit_mcp_client` 开头的 CLI 命令须换用 `dev_agent_toolkit_mcp_client_cli`。
+使用 Git 和 uv 可直接从独立仓库安装。已安装的用户可以沿用原来的命令名和服务注册表。
 
 ```bash
-/bin/bash -c 'exec uv tool install --managed-python .'
+/bin/bash -c 'exec uv tool install --managed-python git+https://github.com/john-z-huang/mcp-client-cli.git'
 /bin/bash -c 'exec dev_agent_toolkit_mcp_client_cli --help'
 ```
 
-使用 Python API 时，在调用方的 Python 环境中安装 `dev_agent_toolkit_mcp_client` 发行包，再从同名包导入。
-
-也可以从完整源码仓库的根目录刷新已有 uv tool 安装。加 `--dry-run` 可预览，加 `--force` 可强制重装。
+也可以克隆仓库，在仓库根目录运行源码安装脚本。脚本会刷新同版本的 uv tool 并验证 CLI。加 `--dry-run` 可预览，加 `--force` 可强制重装。
 
 ```bash
-/bin/bash ./dev-agent-toolkit --codex-mcp-client-install
-/bin/bash ./dev-agent-toolkit --mcp-client --help
+/bin/bash -c 'exec git clone https://github.com/john-z-huang/mcp-client-cli.git'
+/bin/bash -c 'cd mcp-client-cli && exec uv run --managed-python -- scripts/setup-codex-mcp-client.py'
 ```
 
-也可从仓库根目录使用启动器构建 wheel、安装并运行 Client。
-
-```bash
-/bin/bash ./dev-agent-toolkit --mcp-client-build
-/bin/bash ./dev-agent-toolkit --mcp-client-install
-/bin/bash ./dev-agent-toolkit --mcp-client --help
-```
+使用 Python API 时，在调用方的 Python 环境中安装本项目，然后导入 `dev_agent_toolkit_mcp_client`。原有的 `mcp_client` 导入路径仍可使用。
 
 ## 注册 Server
 
@@ -170,5 +162,13 @@ async def discover(registry_path):
 
 ```bash
 /bin/bash -c 'exec uv run --locked -- python -m unittest discover -s tests -v'
-/bin/bash -c 'exec uv build'
+/bin/bash -c 'exec uv run --locked -- ruff check .'
+/bin/bash -c 'exec uv run --locked -- ty check'
+/bin/bash -c 'exec uv build --managed-python'
+```
+
+需要安装刚构建的 wheel 时，从同一目录运行以下命令。已有安装时可在 `--managed-python` 后加 `--force`。
+
+```bash
+/bin/bash -c 'version=$(uv version --short) && exec uv tool install --managed-python "dist/dev_agent_toolkit_mcp_client-$version-py3-none-any.whl"'
 ```
