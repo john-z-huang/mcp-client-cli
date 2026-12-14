@@ -10,10 +10,12 @@ import sys
 from pathlib import Path
 from typing import Any, Never
 
-from pydantic import ValidationError
+from pydantic import TypeAdapter, ValidationError
 
 from .api import EventHandler, execute, execute_batch, request_outcome
 from .registry import ClientError, Registry, ServerConfig
+
+_SERVER_ARGS = TypeAdapter(list[str])
 
 
 class _Parser(argparse.ArgumentParser):
@@ -38,10 +40,41 @@ def _json_options(
         )
 
 
+def _server_options(parser: argparse.ArgumentParser, *, reuse: bool = False) -> None:
+    parser.add_argument(
+        "server", help="registered ID, command on PATH, or executable path"
+    )
+    parser.add_argument(
+        "--server-args",
+        type=_SERVER_ARGS.validate_json,
+        metavar="JSON",
+        help="launch an unregistered executable with a JSON array of strings",
+    )
+    parser.add_argument(
+        "--mode",
+        choices=("auto", "legacy"),
+        help="protocol mode for an unregistered executable (default: auto)",
+    )
+    options = parser.add_mutually_exclusive_group() if reuse else parser
+    options.add_argument(
+        "--pass-env",
+        action="append",
+        metavar="NAME",
+        help="forward an environment variable by name at startup (repeatable)",
+    )
+    if reuse:
+        options.add_argument(
+            "--session",
+            dest="session_id",
+            metavar="ID",
+            help="reuse a session opened for this server",
+        )
+
+
 def _parser() -> argparse.ArgumentParser:
     parser = _Parser(
         prog="mcp_client_cli",
-        description="Call explicitly configured local MCP servers",
+        description="Call registered MCP servers or run local MCP executables over STDIO",
     )
     parser.add_argument("--registry", type=Path, help="use this server registry file")
     parser.add_argument(
@@ -62,33 +95,27 @@ def _parser() -> argparse.ArgumentParser:
             _json_options(command)
 
     server = groups.add_parser("server", help="inspect a server")
-    server.add_subparsers(dest="action", required=True).add_parser("info").add_argument(
-        "server"
+    _server_options(
+        server.add_subparsers(dest="action", required=True).add_parser("info")
     )
     for group, target, summary in (
         ("request", "method", "send an MCP request"),
         ("call", "tool", "call a tool with its arguments"),
     ):
         command = groups.add_parser(group, help=summary)
-        command.add_argument("server")
+        _server_options(command, reuse=True)
         command.add_argument(target)
-        command.add_argument(
-            "--session",
-            dest="session_id",
-            metavar="ID",
-            help="reuse a session opened for this server",
-        )
         _json_options(command, string_arguments=group == "call")
     batch = groups.add_parser(
         "batch", help="execute method or tool steps in one connection"
     )
-    batch.add_argument("server")
+    _server_options(batch)
     _json_options(batch)
 
     sessions = groups.add_parser(
         "session", help="use a temporary cross-command session"
     ).add_subparsers(dest="action", required=True)
-    sessions.add_parser("open").add_argument("server")
+    _server_options(sessions.add_parser("open"))
     for action in ("status", "request", "respond", "cancel", "close"):
         command = sessions.add_parser(action)
         command.add_argument("session_id")
@@ -164,6 +191,14 @@ async def _event(event: dict[str, Any]) -> None:
     _emit({"type": "event", "event": event})
 
 
+def _launch_options(args: argparse.Namespace) -> dict[str, Any]:
+    return {
+        "server_args": args.server_args,
+        "mode": args.mode,
+        "pass_env": args.pass_env,
+    }
+
+
 async def _run(args: argparse.Namespace) -> dict[str, Any]:
     registry = Registry(args.registry)
     callback: EventHandler | None = _event if args.events else None
@@ -172,16 +207,29 @@ async def _run(args: argparse.Namespace) -> dict[str, Any]:
     if args.group == "server":
         return {
             "ok": True,
-            "result": await execute(registry, args.server, "server/info"),
+            "result": await execute(
+                registry, args.server, "server/info", **_launch_options(args)
+            ),
         }
     if args.group in {"request", "call"}:
+        if args.session_id is not None and (
+            args.server_args is not None or args.mode is not None
+        ):
+            raise ClientError(
+                "invalid_arguments", "Set server launch options at session open"
+            )
         params = _params(args)
         method = "tools/call" if args.group == "call" else args.method
         if args.group == "call":
             params = {"name": args.tool, "arguments": params}
         if args.session_id is None:
             result = await execute(
-                registry, args.server, method, params, on_event=callback
+                registry,
+                args.server,
+                method,
+                params,
+                on_event=callback,
+                **_launch_options(args),
             )
         else:
             from .worker import worker_request
@@ -200,13 +248,20 @@ async def _run(args: argparse.Namespace) -> dict[str, Any]:
         return request_outcome(method, result)
     if args.group == "batch":
         return await execute_batch(
-            registry, args.server, _read_json(args), on_event=callback
+            registry,
+            args.server,
+            _read_json(args),
+            on_event=callback,
+            **_launch_options(args),
         )
 
     from .worker import open_worker, worker_request
 
     if args.action == "open":
-        return {"ok": True, "result": await open_worker(registry, args.server)}
+        return {
+            "ok": True,
+            "result": await open_worker(registry, args.server, **_launch_options(args)),
+        }
     if args.action == "request":
         result = await worker_request(
             args.session_id,

@@ -1,18 +1,17 @@
 # Python API
 
-在调用方的 Python 环境中[安装项目](installation.md)，并在[服务注册表](servers.md)中登记服务。Python 包和命令行共用注册表及请求逻辑。
+在调用方的 Python 环境中[安装项目](installation.md)。Python API 和命令行共用[服务查找规则](servers.md#直接运行本地服务)。`execute`、`execute_batch` 和 `open_session` 都接受服务 ID、命令名或可执行文件路径。
 
 ## 在同一会话中查询服务和工具
 
-示例中的 `registry_path` 指向注册表文件，`local` 是已登记的服务 ID。调用 `await discover(registry_path)` 可取得服务信息和第一页工具列表。
+下面的示例直接启动本地程序，取得服务信息和第一页工具列表。未创建注册表文件时也可以调用。换用已登记的服务时，把路径换成服务 ID 即可。
 
 ```python
 from mcp_client_cli import Registry, open_session
 
 
-async def discover(registry_path):
-    registry = Registry(registry_path)
-    async with open_session(registry, "local") as session:
+async def discover():
+    async with open_session(Registry(), "./my-mcp-server") as session:
         info = await session.request("server/info")
         page = await session.request("tools/list")
         return info, page
@@ -26,6 +25,10 @@ async def discover(registry_path):
 | `execute`、`execute_batch` | 分别执行单次调用和批量调用。 |
 | `open_session` | 创建可复用的会话，支持协程回调 `on_event` 和 `on_input`。 |
 | `Session.request` | 发送请求并返回原协议结果。 |
+
+直接启动时，可通过 `server_args=["-m", "my_mcp_server"]` 传递启动参数，通过 `mode="legacy"` 选择旧版握手。已登记的服务使用保存的配置。
+
+可在 `ServerConfig` 中保存 `pass_env`，并通过 `no_default_pass_env=True` 让该服务跳过全局默认项。也可在 `execute`、`execute_batch` 或 `open_session` 中传入 `pass_env=["MY_SERVICE_TOKEN"]` 临时补充。客户端在首次请求启动服务时读取当前进程的环境，详见[启动时传递环境变量](servers.md#启动时传递环境变量)。
 
 协议和客户端错误通过带 `code` 的 `ClientError` 报告。调用方可以关闭会话，或取消正在等待请求的异步任务。可用的请求和交互能力取决于[协商的协议版本](protocol.md)。
 

@@ -11,7 +11,14 @@ from pathlib import Path
 from typing import Any
 
 from .batch import parse_steps, prepare_step
-from .registry import ClientError, RegisteredServer, Registry
+from .registry import (
+    ClientError,
+    ProtocolMode,
+    RegisteredServer,
+    Registry,
+    ServerConfig,
+    validate_pass_env,
+)
 
 EventHandler = Callable[[dict[str, Any]], Awaitable[None]]
 InputHandler = Callable[[dict[str, Any]], Awaitable[dict[str, Any]]]
@@ -38,14 +45,22 @@ class Session:
         self,
         registry: Registry,
         server: str,
-        snapshot: RegisteredServer,
+        snapshot: RegisteredServer | ServerConfig,
         on_event: EventHandler | None,
         on_input: InputHandler | None,
+        *,
+        pass_env: list[str] | None = None,
     ) -> None:
         self._registry = registry
         self._server = server
-        self._snapshot = snapshot
-        self._config = snapshot.config.model_copy(deep=True)
+        if isinstance(snapshot, RegisteredServer):
+            self._identity = snapshot.identity
+            config = snapshot.config
+        else:
+            self._identity = None
+            config = snapshot
+        self._config = config.model_copy(deep=True)
+        self._config.pass_env.extend(validate_pass_env(pass_env))
         if self._config.cwd is None:
             self._config.cwd = Path.cwd().resolve()
         self._on_event = on_event
@@ -111,6 +126,8 @@ class Session:
         return {"ok": True, "items": items, "skipped": 0}
 
     def _check_registered(self) -> None:
+        if self._identity is None:
+            return
         try:
             registered = self._registry.get(self._server)
         except ClientError as error:
@@ -119,7 +136,7 @@ class Session:
                     "server_removed", "The session's server was removed"
                 ) from None
             raise
-        if registered.identity != self._snapshot.identity:
+        if registered.identity != self._identity:
             raise ClientError("server_removed", "The session's server was replaced")
 
     def _cancel_call(self, future: asyncio.Future[dict[str, Any]]) -> None:
@@ -253,13 +270,21 @@ async def open_session(
     registry: Registry,
     server: str,
     *,
+    server_args: list[str] | None = None,
+    mode: ProtocolMode | None = None,
+    pass_env: list[str] | None = None,
     on_event: EventHandler | None = None,
     on_input: InputHandler | None = None,
-    snapshot: RegisteredServer | None = None,
+    snapshot: RegisteredServer | ServerConfig | None = None,
 ) -> AsyncGenerator[Session, None]:
     """Reserve a session. Open the transport only when its first request arrives."""
     session = Session(
-        registry, server, snapshot or registry.get(server), on_event, on_input
+        registry,
+        server,
+        snapshot or registry.resolve(server, server_args=server_args, mode=mode),
+        on_event,
+        on_input,
+        pass_env=pass_env,
     )
     try:
         yield session
@@ -273,11 +298,20 @@ async def execute(
     method: str,
     params: dict[str, Any] | None = None,
     *,
+    server_args: list[str] | None = None,
+    mode: ProtocolMode | None = None,
+    pass_env: list[str] | None = None,
     on_event: EventHandler | None = None,
     on_input: InputHandler | None = None,
 ) -> dict[str, Any]:
     async with open_session(
-        registry, server, on_event=on_event, on_input=on_input
+        registry,
+        server,
+        server_args=server_args,
+        mode=mode,
+        pass_env=pass_env,
+        on_event=on_event,
+        on_input=on_input,
     ) as session:
         return await session.request(method, params)
 
@@ -287,10 +321,19 @@ async def execute_batch(
     server: str,
     requests: list[dict[str, Any]],
     *,
+    server_args: list[str] | None = None,
+    mode: ProtocolMode | None = None,
+    pass_env: list[str] | None = None,
     on_event: EventHandler | None = None,
     on_input: InputHandler | None = None,
 ) -> dict[str, Any]:
     async with open_session(
-        registry, server, on_event=on_event, on_input=on_input
+        registry,
+        server,
+        server_args=server_args,
+        mode=mode,
+        pass_env=pass_env,
+        on_event=on_event,
+        on_input=on_input,
     ) as session:
         return await session.batch(requests)

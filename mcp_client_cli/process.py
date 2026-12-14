@@ -28,9 +28,7 @@ _REAP_TIMEOUT = 0.5
 
 
 @asynccontextmanager
-async def managed_stdio(
-    config: ServerConfig, *, environment: dict[str, str] | None = None
-) -> AsyncGenerator[TransportStreams, None]:
+async def managed_stdio(config: ServerConfig) -> AsyncGenerator[TransportStreams, None]:
     """Use the SDK's STDIO framing with an independent process group supervisor."""
     from mcp.client.stdio import StdioServerParameters, stdio_client
 
@@ -43,6 +41,11 @@ async def managed_stdio(
 
     # Pass the configured environment to the server only. Values must not affect
     # interpreter startup in the supervisor or appear in its command line.
+    environment = {
+        name: value
+        for name in config.pass_env
+        if (value := os.environ.get(name)) is not None
+    }
     parameters = StdioServerParameters(
         command=sys.executable,
         args=["-I", "-S", str(Path(__file__).resolve()), config.command, *config.args],

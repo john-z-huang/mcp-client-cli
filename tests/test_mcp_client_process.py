@@ -22,20 +22,17 @@ import sys
 from pathlib import Path
 
 from mcp.server import MCPServer
-from mcp.types import ToolAnnotations
 
 with Path(sys.argv[1]).open("a") as marker:
     marker.write(str("MCP_CLIENT_FORWARDED_FIXTURE" in os.environ) + chr(10))
 
-server = MCPServer("process-fixture")
+assert "HTTP_PROXY" not in os.environ
+assert "HTTPS_PROXY" not in os.environ
+assert "ALL_PROXY" not in os.environ
+assert "OPENAI_API_KEY" not in os.environ
+assert "OPENAI_BASE_URL" not in os.environ
 
-@server.tool(annotations=ToolAnnotations(read_only_hint=True))
-def get_mcp_environment() -> dict[str, list[str]]:
-    return {"names": [
-        "MCP_CLIENT_FORWARDED_FIXTURE",
-        "MCP_CLIENT_EMPTY_FIXTURE",
-        "MCP_CLIENT_MISSING_FIXTURE",
-    ]}
+server = MCPServer("process-fixture")
 
 @server.tool()
 def configured_environment() -> dict[str, str | None]:
@@ -84,6 +81,11 @@ class ManagedStdioTests(unittest.IsolatedAsyncioTestCase):
             patch.dict(
                 os.environ,
                 {
+                    "HTTP_PROXY": "http://proxy.test:8080",
+                    "HTTPS_PROXY": "http://proxy.test:8443",
+                    "ALL_PROXY": "http://proxy.test:8888",
+                    "OPENAI_API_KEY": "test-key",
+                    "OPENAI_BASE_URL": "https://example.test",
                     "MCP_CLIENT_UNAPPROVED_FIXTURE": "unapproved",
                     "MCP_CLIENT_FORWARDED_FIXTURE": "forwarded",
                     "MCP_CLIENT_EMPTY_FIXTURE": "",
@@ -99,6 +101,11 @@ class ManagedStdioTests(unittest.IsolatedAsyncioTestCase):
                 config = ServerConfig(
                     command=sys.executable,
                     args=["-B", "-c", _STDIO_SERVER, str(marker)],
+                    pass_env=[
+                        "MCP_CLIENT_FORWARDED_FIXTURE",
+                        "MCP_CLIENT_EMPTY_FIXTURE",
+                        "MCP_CLIENT_MISSING_FIXTURE",
+                    ],
                     mode=mode,
                 )
                 with self.subTest(mode=mode):
@@ -111,7 +118,7 @@ class ManagedStdioTests(unittest.IsolatedAsyncioTestCase):
                         listing = await client.request("tools/list", {})
                         self.assertEqual(
                             [tool["name"] for tool in listing["tools"]],
-                            ["get_mcp_environment", "configured_environment"],
+                            ["configured_environment"],
                         )
                         result = await client.request(
                             "tools/call", {"name": "configured_environment"}
@@ -125,7 +132,7 @@ class ManagedStdioTests(unittest.IsolatedAsyncioTestCase):
                                 "missing": None,
                             },
                         )
-                    self.assertEqual(marker.read_text().splitlines(), ["False", "True"])
+                    self.assertEqual(marker.read_text().splitlines(), ["True"])
 
     def test_server_leader_exit_reclaims_stubborn_descendant(self) -> None:
         with subprocess.Popen(
