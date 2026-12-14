@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 import mcp_servers_config as config
+from mcp_client_protocol_impl import ClientError
 from mcp_servers_config import (
     ProtocolMode as ProtocolMode,
     RegisteredServer as RegisteredServer,
@@ -16,8 +17,6 @@ from mcp_servers_config import (
     default_registry_path as default_registry_path,
     resolve_registry_path as resolve_registry_path,
 )
-
-from .errors import ClientError
 
 
 @contextmanager

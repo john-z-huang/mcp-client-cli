@@ -9,13 +9,13 @@ import signal
 import subprocess
 import sys
 import time
-from collections.abc import AsyncGenerator, Callable, Generator
-from contextlib import asynccontextmanager, closing, contextmanager
+from collections.abc import Callable, Generator
+from contextlib import closing, contextmanager
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from mcp.client._transport import TransportStreams
+    from mcp_client_protocol_impl import StdioParameters
 
     from .registry import ServerConfig
 
@@ -27,12 +27,9 @@ _TERM_GRACE = 0.25
 _REAP_TIMEOUT = 0.5
 
 
-@asynccontextmanager
-async def managed_stdio(config: ServerConfig) -> AsyncGenerator[TransportStreams, None]:
-    """Use the SDK's STDIO framing with an independent process group supervisor."""
-    from mcp.client.stdio import StdioServerParameters, stdio_client
-
-    from .registry import ClientError
+def managed_stdio(config: ServerConfig) -> StdioParameters:
+    """Build STDIO parameters for the supervisor, keeping its script stdlib-only."""
+    from mcp_client_protocol_impl import ClientError, StdioParameters
 
     if sys.platform not in {"darwin", "linux"}:
         raise ClientError(
@@ -46,14 +43,12 @@ async def managed_stdio(config: ServerConfig) -> AsyncGenerator[TransportStreams
         for name in config.pass_env
         if (value := os.environ.get(name)) is not None
     }
-    parameters = StdioServerParameters(
+    return StdioParameters(
         command=sys.executable,
         args=["-I", "-S", str(Path(__file__).resolve()), config.command, *config.args],
         cwd=config.cwd,
         env={_SERVER_ENV: json.dumps(environment)} if environment else None,
     )
-    async with stdio_client(parameters) as streams:
-        yield streams
 
 
 @contextmanager

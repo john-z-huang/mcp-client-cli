@@ -8,7 +8,8 @@ import logging
 import sys
 from typing import Any
 
-from mcp_client_core import ClientError, commands
+from mcp_client_protocol_impl import ClientError
+from mcp_client_protocol_wrap import commands
 
 from .arguments import parse_args
 

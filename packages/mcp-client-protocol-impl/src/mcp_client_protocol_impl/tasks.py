@@ -12,7 +12,7 @@ from mcp.client import ClaimContext, ClientExtension, ClientRequestContext, Resu
 from mcp.shared.exceptions import MCPError
 from pydantic import Field
 
-from .registry import ClientError
+from .errors import ClientError
 
 
 class _TaskState(types.Result):

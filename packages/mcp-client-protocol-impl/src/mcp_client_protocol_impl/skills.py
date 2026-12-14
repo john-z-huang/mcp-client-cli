@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from typing import Annotated, Any, Literal, Self
-from urllib.parse import quote, unquote, urlsplit
+from urllib.parse import unquote, urlsplit
 
 from mcp import types
 from mcp.client import Client
@@ -15,7 +15,7 @@ _IDENTIFIER = "io.modelcontextprotocol/skills"
 _ENTRY = "/SKILL.md"
 
 
-def _resource_uri(value: str) -> str:
+def validate_resource_uri(value: str) -> str:
     # Keep the original spelling, including the opaque authority of skill://.
     parts = urlsplit(value)
     if (
@@ -30,7 +30,7 @@ def _resource_uri(value: str) -> str:
 
 
 def _directory_uri(value: str) -> str:
-    _resource_uri(value)
+    validate_resource_uri(value)
     if value.endswith("/"):
         raise ValueError("Directory URI has a trailing slash")
     return value
@@ -43,28 +43,9 @@ def _entry_uri(value: str) -> str:
     return value
 
 
-def resolve_skill_uri(entry_uri: str, reference: str) -> str:
-    """Resolve a relative file reference from a Skill root without doing I/O."""
-    root = _entry_uri(entry_uri).removesuffix(_ENTRY)
-    target = urlsplit(reference)
-    if target.scheme or reference.startswith("/") or target.query:
-        raise ValueError("Expected a relative Skill file reference")
-    parts = []
-    for part in target.path.split("/"):
-        decoded = unquote(part)
-        if decoded in ("", "."):
-            continue
-        if decoded == "..":
-            if not parts:
-                raise ValueError("Reference leaves the Skill root")
-            parts.pop()
-        elif "/" in decoded or "\\" in decoded:
-            raise ValueError("Ambiguous Skill file reference")
-        else:
-            parts.append(quote(part, safe="!$&'()*+,;=:@%"))
-    if not parts:
-        raise ValueError("Expected a Skill file reference")
-    return _resource_uri(f"{root}/{'/'.join(parts)}")
+def skill_root(entry_uri: str) -> str:
+    """Return the root of a validated Skill entry URI."""
+    return _entry_uri(entry_uri).removesuffix(_ENTRY)
 
 
 class _ListParams(BaseModel, strict=True, extra="forbid"):
@@ -82,7 +63,7 @@ class _LookupParams(BaseModel, strict=True, extra="forbid"):
 
 
 class _File(BaseModel, strict=True, extra="allow"):
-    uri: Annotated[str, AfterValidator(_resource_uri)]
+    uri: Annotated[str, AfterValidator(validate_resource_uri)]
     size: int = Field(ge=0)
     digest: str = Field(pattern=r"^sha256:[0-9a-f]{64}$")
 
@@ -132,7 +113,7 @@ class _Lookup(_Complete):
 
 
 class _Child(types.Resource, strict=True, extra="allow"):
-    uri: Annotated[str, AfterValidator(_resource_uri)]
+    uri: Annotated[str, AfterValidator(validate_resource_uri)]
     size: int | None = Field(default=None, ge=0)
 
 

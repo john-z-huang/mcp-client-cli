@@ -3,25 +3,23 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import AsyncGenerator, Awaitable, Callable
+from collections.abc import AsyncGenerator
 from contextlib import AsyncExitStack, asynccontextmanager
 from copy import deepcopy
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from mcp_client_protocol_impl import ClientError, EventHandler, InputHandler
+
 from .batch import parse_steps, prepare_step
 from .registry import (
-    ClientError,
     ProtocolMode,
     RegisteredServer,
     Registry,
     ServerConfig,
     validate_pass_env,
 )
-
-EventHandler = Callable[[dict[str, Any]], Awaitable[None]]
-InputHandler = Callable[[dict[str, Any]], Awaitable[dict[str, Any]]]
 
 
 @dataclass
@@ -167,7 +165,7 @@ class Session:
         self._ended.set()
 
     async def _serve(self) -> None:
-        from .protocol import connect
+        from .connection import connect
 
         idle_deadline = self._loop.time() + self._config.idle_timeout
         async with AsyncExitStack() as stack:

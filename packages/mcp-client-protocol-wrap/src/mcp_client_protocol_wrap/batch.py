@@ -4,9 +4,8 @@ from __future__ import annotations
 
 from typing import Annotated, Any
 
+from mcp_client_protocol_impl import ClientError
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, ValidationError
-
-from .registry import ClientError
 
 NonemptyString = Annotated[str, Field(min_length=1)]
 PathIndex = Annotated[int, Field(ge=0)]

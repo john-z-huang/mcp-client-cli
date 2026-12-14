@@ -1,13 +1,30 @@
 # Python API
 
-在调用方的 Python 环境中[安装核心包及配置依赖](installation.md#迁移与-python-导入)。安装 CLI 后，原有的 `from mcp_client_cli import ...` 和 `from mcp_client import ...` 也可继续使用。Python API 和命令行共用[服务查找规则](servers.md#直接运行本地服务)。`execute`、`execute_batch` 和 `open_session` 都接受服务 ID、命令名或可执行文件路径。
+按[安装指南](installation.md#迁移与-python-导入)选择依赖。直接使用 MCP 协议时导入 `mcp_client_protocol_impl`。需要注册表、工具自动发现、批处理或会话管理时导入 `mcp_client_protocol_wrap`。安装 CLI 后，原有的 `mcp_client_cli` 和 `mcp_client` 顶层导入也可继续使用。
+
+## 直接建立协议连接
+
+```python
+from mcp_client_protocol_impl import ClientOptions, StdioParameters, connect
+
+
+async def discover_protocol():
+    server = StdioParameters(command="./my-mcp-server", args=[])
+    async with connect(server, options=ClientOptions()) as client:
+        page = await client.request("tools/list")
+        return client.protocol_version, client.server_capabilities, page
+```
+
+`StdioParameters` 接受 `command`、`args`、`cwd` 和 `env`。连接由 SDK 直接启动，调用方自行确定启动参数与环境。可通过 `ClientOptions` 设置 `mode`、`roots`、`elicitation`、`sampling`、`tasks` 和 `input_timeout`。回调 `on_event`、`on_input` 直接传给 `connect`。
+
+通过 `client.server_info` 和 `client.instructions` 读取服务声明。列表请求每次返回一页，后续请求应在同一连接中传回 `nextCursor`。协议连接支持 [Skills 和 Tasks 扩展](protocol.md)。调用工具前可先查询对应的工具列表，以便 SDK 校验返回值。
 
 ## 在同一会话中查询服务和工具
 
-下面的示例直接启动本地程序，取得服务信息和第一页工具列表。未创建注册表文件时也可以调用。换用已登记的服务时，把路径换成服务 ID 即可。
+包装层与 CLI 共用[服务查找规则](servers.md#直接运行本地服务)。`execute`、`execute_batch` 和 `open_session` 都接受服务 ID、命令名或可执行文件路径。下面的示例直接启动本地程序，取得服务信息和第一页工具列表。未创建注册表文件时也可以调用。换用已登记的服务时，把路径换成服务 ID 即可。
 
 ```python
-from mcp_client_core import Registry, open_session
+from mcp_client_protocol_wrap import Registry, open_session
 
 
 async def discover():
@@ -44,7 +61,7 @@ async def browse():
 也可以按 URI 查询未列出的 Skill。`resolve_skill_uri` 从该入口所在的根目录解析相对引用，支持 `skill://` 和其他资源 URI。下面仅演示传输，使用文件前还需由宿主核验内容并取得适用授权。
 
 ```python
-from mcp_client_core import resolve_skill_uri
+from mcp_client_protocol_wrap import resolve_skill_uri
 
 
 async def read_hook():
@@ -55,7 +72,7 @@ async def read_hook():
         return await session.request("resources/read", {"uri": uri})
 ```
 
-## 主要接口
+## 包装层主要接口
 
 | 接口 | 用途 |
 | --- | --- |

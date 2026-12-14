@@ -102,7 +102,9 @@ class UvToolInstallTests(unittest.TestCase):
                 "--reinstall-package",
                 "mcp-client-cli",
                 "--reinstall-package",
-                "mcp-client-core",
+                "mcp-client-protocol-impl",
+                "--reinstall-package",
+                "mcp-client-protocol-wrap",
                 "--reinstall-package",
                 "mcp-servers-config",
                 source,
@@ -131,7 +133,8 @@ class UvToolInstallTests(unittest.TestCase):
                     )
                     if options == ["--dry-run"]:
                         self.assertIn(source, result.stdout)
-                        self.assertIn("mcp-client-core", result.stdout)
+                        self.assertIn("mcp-client-protocol-impl", result.stdout)
+                        self.assertIn("mcp-client-protocol-wrap", result.stdout)
                         self.assertIn("mcp-servers-config", result.stdout)
                         self.assertIn("uv tool install", result.stdout)
                         self.assertIn(f"{cli.name} --help", result.stdout)

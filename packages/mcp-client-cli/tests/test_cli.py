@@ -10,7 +10,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from mcp_client_cli import Registry, ServerConfig, execute
-from mcp_client_core.registry_file import edit_registry
+from mcp_client_protocol_wrap.registry_file import edit_registry
 
 FIXTURE = (
     Path(__file__).resolve().parents[3] / "tests" / "fixtures" / "mcp_client_stdio.py"

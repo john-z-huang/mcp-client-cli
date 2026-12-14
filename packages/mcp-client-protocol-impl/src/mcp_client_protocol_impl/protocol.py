@@ -2,30 +2,24 @@
 
 from __future__ import annotations
 
-from collections.abc import AsyncGenerator, Awaitable, Callable
+from collections.abc import AsyncGenerator, Callable
 from contextlib import AsyncExitStack, asynccontextmanager
 from typing import Any, TypeVar
 
 import anyio
 from mcp import types
-from mcp.client import (
-    Client,
-    ClientRequestContext,
-    IncomingMessage,
-    InputRequiredRoundsExceededError,
-)
+from mcp.client import Client, InputRequiredRoundsExceededError
+from mcp.client.stdio import StdioServerParameters as StdioParameters
 from mcp.client.subscriptions import SubscriptionLost
 from mcp.shared.exceptions import MCPError
 from mcp.shared.subscriptions import SUBSCRIPTION_ID_META_KEY, event_to_notification
 from pydantic import BaseModel, ValidationError
 
 from . import skills
-from .process import managed_stdio
-from .registry import ClientError, ServerConfig
+from .callbacks import INPUT_TIMEOUT_MESSAGE, Callbacks, wire
+from .errors import ClientError
 from .tasks import TasksExtension
-
-EventHandler = Callable[[dict[str, Any]], Awaitable[None]]
-InputHandler = Callable[[dict[str, Any]], Awaitable[dict[str, Any]]]
+from .transport import ClientOptions, EventHandler, InputHandler
 
 LEGACY_VERSION = "2025-11-25"
 MODERN_VERSION = "2026-07-28"
@@ -38,7 +32,6 @@ _LIST_METHODS = {
 }
 _CAPABILITIES = {
     "tools/list": "tools",
-    "tools/schema": "tools",
     "tools/call": "tools",
     "resources/list": "resources",
     "resources/templates/list": "resources",
@@ -56,7 +49,6 @@ _LEGACY_METHODS = {
     "resources/unsubscribe",
     "logging/setLevel",
 }
-_INPUT_TIMEOUT_MESSAGE = "Client input timed out"
 _Model = TypeVar("_Model", bound=BaseModel)
 _SESSION_ERRORS = (
     MCPError,
@@ -68,10 +60,6 @@ _SESSION_ERRORS = (
     anyio.EndOfStream,
     ExceptionGroup,
 )
-
-
-def _wire(model: BaseModel) -> dict[str, Any]:
-    return model.model_dump(mode="json", by_alias=True, exclude_unset=True)
 
 
 def _checked(model: type[_Model], params: dict[str, Any], *keys: str) -> _Model:
@@ -99,7 +87,7 @@ def _translate(error: Exception, *, tool_call: bool = False) -> ClientError:
         if error.code == types.REQUEST_TIMEOUT:
             code = (
                 "input_timeout"
-                if error.message == _INPUT_TIMEOUT_MESSAGE
+                if error.message == INPUT_TIMEOUT_MESSAGE
                 else "request_timeout"
             )
             return ClientError(
@@ -136,124 +124,34 @@ def _translate(error: Exception, *, tool_call: bool = False) -> ClientError:
     )
 
 
-class _Callbacks:
-    def __init__(
-        self,
-        config: ServerConfig,
-        on_event: EventHandler | None,
-        on_input: InputHandler | None,
-    ) -> None:
-        self.config = config
-        self.on_event = on_event
-        self.on_input = on_input
-        self.known_tools: set[str] = set()
-
-    async def emit(self, event: dict[str, Any]) -> None:
-        if self.on_event is not None:
-            await self.on_event(event)
-
-    async def progress(
-        self, progress: float, total: float | None, message: str | None
-    ) -> None:
-        event: dict[str, Any] = {"type": "progress", "progress": progress}
-        if total is not None:
-            event["total"] = total
-        if message is not None:
-            event["message"] = message
-        await self.emit(event)
-
-    async def notification(self, message: IncomingMessage) -> None:
-        if isinstance(message, (Exception, types.ProgressNotification)):
-            return
-        if isinstance(message, types.ToolListChangedNotification):
-            self.known_tools.clear()
-        notification = _wire(message)
-        if SUBSCRIPTION_ID_META_KEY not in (
-            (notification.get("params") or {}).get("_meta") or {}
-        ):
-            await self.emit(
-                {**notification, "type": "notification", "method": message.method}
-            )
-
-    async def _ask(
-        self, method: str, params: BaseModel, result_model: type[_Model]
-    ) -> _Model | types.ErrorData:
-        if self.on_input is None:
-            return types.ErrorData(
-                code=types.INVALID_REQUEST, message="Client input unavailable"
-            )
-        try:
-            with anyio.fail_after(self.config.input_timeout):
-                result = await self.on_input(
-                    {
-                        "type": "input_required",
-                        "method": method,
-                        "params": _wire(params),
-                    }
-                )
-            return result_model.model_validate(result)
-        except TimeoutError:
-            return types.ErrorData(
-                code=types.REQUEST_TIMEOUT, message=_INPUT_TIMEOUT_MESSAGE
-            )
-        except (ClientError, ValidationError):
-            return types.ErrorData(
-                code=types.INVALID_PARAMS, message="Invalid client input response"
-            )
-
-    async def elicit(
-        self, context: ClientRequestContext, params: types.ElicitRequestParams
-    ) -> types.ElicitResult | types.ErrorData:
-        result = await self._ask("elicitation/create", params, types.ElicitResult)
-        if isinstance(result, types.ErrorData):
-            return result
-        if result.action == "accept" and isinstance(
-            params, types.ElicitRequestFormParams
-        ):
-            from jsonschema import Draft202012Validator
-            from jsonschema.exceptions import SchemaError
-            from referencing import Registry
-            from referencing.exceptions import Unresolvable
-
-            validator = Draft202012Validator(
-                params.requested_schema, registry=Registry()
-            )
-            try:
-                validator.check_schema(params.requested_schema)
-                if result.content is not None and validator.is_valid(result.content):
-                    return result
-            except (SchemaError, Unresolvable):
-                pass
-            return types.ErrorData(
-                code=types.INVALID_PARAMS,
-                message="Client input does not match the requested schema",
-            )
-        # The caller handles URL navigation. The response carries only the action.
-        return types.ElicitResult(action=result.action)
-
-    async def sample(
-        self, context: ClientRequestContext, params: types.CreateMessageRequestParams
-    ) -> types.CreateMessageResult | types.ErrorData:
-        return await self._ask(
-            "sampling/createMessage", params, types.CreateMessageResult
-        )
-
-    async def roots(self, context: ClientRequestContext) -> types.ListRootsResult:
-        return types.ListRootsResult(
-            roots=[
-                types.Root.model_validate({"uri": root.as_uri(), "name": root.name})
-                for root in self.config.roots
-            ]
-        )
-
-
 class ProtocolConnection:
-    def __init__(self, client: Client, callbacks: _Callbacks) -> None:
+    def __init__(self, client: Client, callbacks: Callbacks) -> None:
         self._client = client
         self._callbacks = callbacks
 
-    async def request(self, method: str, params: dict[str, Any]) -> dict[str, Any]:
-        """Run a supported request and preserve the wire-style result fields."""
+    @property
+    def protocol_version(self) -> str:
+        return self._client.protocol_version
+
+    @property
+    def server_capabilities(self) -> dict[str, Any]:
+        return wire(self._client.server_capabilities)
+
+    @property
+    def server_info(self) -> dict[str, Any] | None:
+        info = self._client.server_info
+        return wire(info) if info is not None else None
+
+    @property
+    def instructions(self) -> str | None:
+        return self._client.instructions
+
+    def validate_tool_call(self, params: dict[str, Any]) -> str:
+        """Check a tool request before discovery and return its name."""
+        self._require_capability("tools/call")
+        return _checked(types.CallToolRequestParams, params, "name", "arguments").name
+
+    def _require_capability(self, method: str) -> None:
         client = self._client
         if method in _LEGACY_METHODS and client.protocol_version != LEGACY_VERSION:
             raise ClientError(
@@ -268,8 +166,22 @@ class ProtocolConnection:
                 "unsupported_capability",
                 "Server did not declare the required capability",
             )
+
+    async def request(
+        self, method: str, params: dict[str, Any] | None = None
+    ) -> dict[str, Any]:
+        """Run one protocol request and preserve the wire-style result fields."""
+        if (
+            not isinstance(method, str)
+            or not method
+            or (params is not None and not isinstance(params, dict))
+        ):
+            raise ClientError(
+                "invalid_request", "Expected a method and an object of parameters"
+            )
+        self._require_capability(method)
         try:
-            return await self._request(method, params)
+            return await self._request(method, {} if params is None else params)
         except _SESSION_ERRORS as error:
             raise _translate(error) from None
 
@@ -280,46 +192,28 @@ class ProtocolConnection:
                 raise ClientError(
                     "unsupported_method", "Skills require protocol 2026-07-28"
                 )
-            return _wire(await skills.request(client, method, params))
+            return wire(await skills.request(client, method, params))
         if method in _LIST_METHODS:
             page = _checked(types.PaginatedRequestParams, params, "cursor")
-            if method == "tools/list":
-                return _wire(await self._list_tools(page.cursor))
-            return _wire(
+            return wire(
                 await getattr(client, _LIST_METHODS[method])(cursor=page.cursor)
             )
 
         match method:
-            case "server/info":
-                _no_params(params)
-                info: dict[str, Any] = {
-                    "protocolVersion": client.protocol_version,
-                    "capabilities": _wire(client.server_capabilities),
-                }
-                if client.server_info is not None:
-                    info["serverInfo"] = _wire(client.server_info)
-                if client.instructions is not None:
-                    info["instructions"] = client.instructions
-                return info
             case "ping":
                 _no_params(params)
-                return _wire(await client.session.send_ping())
-            case "tools/schema":
-                tool = _checked(types.CallToolRequestParams, params, "name")
-                return await self._tool_schema(tool.name)
+                return wire(await client.session.send_ping())
             case "tools/call":
                 tool = _checked(
                     types.CallToolRequestParams, params, "name", "arguments"
                 )
-                if tool.name not in self._callbacks.known_tools:
-                    await self._tool_schema(tool.name)
                 progress = (
                     self._callbacks.progress
                     if self._callbacks.on_event is not None
                     else None
                 )
                 try:
-                    return _wire(
+                    return wire(
                         await client.call_tool(
                             tool.name, tool.arguments, progress_callback=progress
                         )
@@ -328,7 +222,7 @@ class ProtocolConnection:
                     raise _translate(error, tool_call=True) from None
             case "resources/read":
                 resource = _checked(types.ReadResourceRequestParams, params, "uri")
-                return _wire(await client.read_resource(str(resource.uri)))
+                return wire(await client.read_resource(str(resource.uri)))
             case "resources/subscribe" | "resources/unsubscribe":
                 return await self._legacy_subscription(method, params)
             case "subscriptions/listen":
@@ -337,18 +231,18 @@ class ProtocolConnection:
                 prompt = _checked(
                     types.GetPromptRequestParams, params, "name", "arguments"
                 )
-                return _wire(await client.get_prompt(prompt.name, prompt.arguments))
+                return wire(await client.get_prompt(prompt.name, prompt.arguments))
             case "completion/complete":
                 completion = _checked(
                     types.CompleteRequestParams, params, "ref", "argument", "context"
                 )
                 request = types.CompleteRequest(params=completion)
-                return _wire(
+                return wire(
                     await client.session.send_request(request, types.CompleteResult)
                 )
             case "logging/setLevel":
                 log = _checked(types.SetLevelRequestParams, params, "level")
-                return _wire(
+                return wire(
                     await client.session.send_request(
                         types.SetLevelRequest(params=log), types.EmptyResult
                     )
@@ -357,32 +251,6 @@ class ProtocolConnection:
                 raise ClientError(
                     "unsupported_method", "Unsupported client request method"
                 )
-
-    async def _list_tools(self, cursor: str | None) -> types.ListToolsResult:
-        page = await self._client.list_tools(cursor=cursor)
-        if cursor is None and page.next_cursor is None:
-            self._callbacks.known_tools.clear()
-        self._callbacks.known_tools.update(tool.name for tool in page.tools)
-        return page
-
-    async def _tool_schema(self, name: str) -> dict[str, Any]:
-        cursor = None
-        seen: set[str] = set()
-        while True:
-            page = await self._list_tools(cursor)
-            for tool in page.tools:
-                if tool.name == name:
-                    return _wire(tool)
-            cursor = page.next_cursor
-            if cursor is None:
-                raise ClientError(
-                    "tool_not_found", "Tool is absent from the server catalog"
-                )
-            if cursor in seen:
-                raise ClientError(
-                    "protocol_error", "Server repeated a pagination cursor"
-                )
-            seen.add(cursor)
 
     async def _legacy_subscription(
         self, method: str, params: dict[str, Any]
@@ -401,9 +269,7 @@ class ProtocolConnection:
                 params=types.UnsubscribeRequestParams(uri=resource.uri)
             )
         )
-        return _wire(
-            await self._client.session.send_request(request, types.EmptyResult)
-        )
+        return wire(await self._client.session.send_request(request, types.EmptyResult))
 
     async def _listen(self, params: dict[str, Any]) -> dict[str, Any]:
         if self._client.protocol_version != MODERN_VERSION:
@@ -424,18 +290,16 @@ class ProtocolConnection:
         ) as subscription:
             acknowledgement = {
                 "subscriptionId": subscription.subscription_id,
-                "notifications": _wire(subscription.honored),
+                "notifications": wire(subscription.honored),
             }
             await self._callbacks.emit({"type": "subscription", **acknowledgement})
             async for event in subscription:
                 meta = {SUBSCRIPTION_ID_META_KEY: subscription.subscription_id}
                 notification = event_to_notification(event, meta)
-                if isinstance(notification, types.ToolListChangedNotification):
-                    self._callbacks.known_tools.clear()
                 await self._callbacks.emit(
                     {
                         "type": "notification",
-                        **_wire(notification),
+                        **wire(notification),
                         "method": notification.method,
                     }
                 )
@@ -444,30 +308,33 @@ class ProtocolConnection:
 
 @asynccontextmanager
 async def connect(
-    config: ServerConfig,
+    server: StdioParameters,
+    *,
+    options: ClientOptions = ClientOptions(),
     on_event: EventHandler | None = None,
     on_input: InputHandler | None = None,
+    on_tools_changed: Callable[[], None] | None = None,
 ) -> AsyncGenerator[ProtocolConnection, None]:
     """Negotiate one STDIO connection for the session."""
-    callbacks = _Callbacks(config, on_event, on_input)
+    callbacks = Callbacks(options, on_event, on_input, on_tools_changed)
     pending: Exception | None = None
     async with AsyncExitStack() as stack:
         try:
             client = await stack.enter_async_context(
                 Client(
-                    managed_stdio(config),
-                    mode=config.mode,
+                    server,
+                    mode=options.mode,
                     cache=None,
                     message_handler=callbacks.notification,
                     elicitation_callback=callbacks.elicit
-                    if config.elicitation and callbacks.on_input is not None
+                    if options.elicitation and callbacks.on_input is not None
                     else None,
                     sampling_callback=callbacks.sample
-                    if config.sampling and callbacks.on_input is not None
+                    if options.sampling and callbacks.on_input is not None
                     else None,
-                    list_roots_callback=callbacks.roots if config.roots else None,
+                    list_roots_callback=callbacks.roots if options.roots else None,
                     extensions=[TasksExtension(callbacks.emit)]
-                    if config.tasks
+                    if options.tasks
                     else None,
                 )
             )

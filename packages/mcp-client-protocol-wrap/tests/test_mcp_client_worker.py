@@ -7,8 +7,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from mcp_client_core import ClientError, Registry, ServerConfig
-from mcp_client_core.worker import open_worker, worker_request
+from mcp_client_protocol_wrap import ClientError, Registry, ServerConfig
+from mcp_client_protocol_wrap.worker import open_worker, worker_request
 
 FIXTURE = (
     Path(__file__).resolve().parents[3] / "tests" / "fixtures" / "mcp_client_stdio.py"
