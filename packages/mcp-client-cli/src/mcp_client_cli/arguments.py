@@ -30,6 +30,15 @@ def _server_args(value: str) -> list[str]:
 
 
 class _Parser(argparse.ArgumentParser):
+    @property
+    def version(self) -> str:
+        from importlib.metadata import distribution
+
+        package = distribution(self.prog)
+        info = package.metadata
+        commit = (package.read_text("extra_metadata/GIT_COMMIT") or "unknown").strip()
+        return f"{self.prog} {info['Version']}\n{info['Summary']}\nGit commit {commit}"
+
     def error(self, message: str) -> Never:
         raise ClientError("invalid_arguments", "Invalid CLI arguments. See --help.")
 
@@ -86,6 +95,12 @@ def _parser() -> argparse.ArgumentParser:
     parser = _Parser(
         prog="mcp-client-cli",
         description="Call registered MCP servers or run local MCP executables over STDIO",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    parser.add_argument(
+        "--version",
+        action="version",
+        help="show program description, version and Git commit, then exit",
     )
     parser.add_argument("--registry", type=Path, help="use this server registry file")
     parser.add_argument(

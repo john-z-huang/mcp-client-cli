@@ -1,5 +1,15 @@
 # 命令行用法
 
+## 查看版本
+
+```bash
+/bin/bash -c 'exec mcp-client-cli --version'
+```
+
+`--version` 以纯文本输出程序名、CLI 版本号、程序简介和构建时的完整 Git 提交哈希，然后以退出码 `0` 结束。它不连接 MCP 服务，也不需要本机安装 Git。构建时无法取得提交信息时，哈希显示为 `unknown`。
+
+## 指定服务
+
 `server info`、`request`、`call`、`batch` 和 `session open` 的 `<server>` 可以是已登记的服务 ID、`PATH` 中的命令名或可执行文件路径。详见[查找顺序和启动参数](servers.md#直接运行本地服务)。
 
 ## 调用工具和发送请求
@@ -67,7 +77,7 @@ JSON
 
 ## 输出和退出码
 
-每条命令默认输出一个带 `schema_version` 的 JSON 结果。
+除 `--help` 和 `--version` 外，命令默认输出一个带 `schema_version` 的 JSON 结果。
 
 | 退出码 | 含义 |
 | --- | --- |

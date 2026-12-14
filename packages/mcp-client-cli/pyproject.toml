@@ -12,12 +12,23 @@ mcp-client-cli = "mcp_client_cli.cli:main"
 [project.urls]
 Repository = "https://github.com/john-z-huang/mcp-client-cli"
 
+[tool.uv]
+cache-keys = [
+    { file = "pyproject.toml" },
+    { file = "hatch_build.py" },
+    { file = "README.md" },
+    { file = "src/**/*.py" },
+    { git = { commit = true } },
+]
+
 [tool.uv.sources]
 mcp-client-core = { workspace = true }
 
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"
+
+[tool.hatch.build.hooks.custom]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/mcp_client_cli", "src/mcp_client.py"]

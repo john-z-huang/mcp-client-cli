@@ -36,4 +36,6 @@
 
 uv 将三个成员各自的源码包和 wheel 写入 `dist/`。更新核心包版本时，请同步修改 CLI 的依赖约束。更新配置模块版本时，请同步修改核心包的依赖约束。修改后刷新 `uv.lock`。分发 CLI 时请一起提供三个配套产物，参阅[安装本地 wheel](installation.md#安装本地-wheel)。
 
+CLI 的[构建钩子](../packages/mcp-client-cli/hatch_build.py) 在构建时读取 Git `HEAD`。源码包中的 `GIT_COMMIT` 会随构建传入 wheel 的元数据，直接构建 wheel 和可编辑安装也会记录提交。[`--version`](cli.md#查看版本) 显示这次构建所用的提交，未提交的修改不会改变哈希。
+
 [返回文档目录](../README.md#文档)

@@ -1,10 +1,12 @@
 from __future__ import annotations
 
 import os
+import shutil
 import subprocess
 import sys
 import sysconfig
 import tempfile
+import tomllib
 import unittest
 from pathlib import Path
 
@@ -18,6 +20,50 @@ class UvToolInstallTests(unittest.TestCase):
         cli = Path(sysconfig.get_path("scripts")) / "mcp-client-cli"
         usage = subprocess.check_output([cli, "--help"], text=True)
         self.assertTrue(usage.startswith("usage: mcp-client-cli "), usage)
+        self.assertIn("--version", usage)
+
+    def test_wheel_reports_build_commit_without_git_at_runtime(self) -> None:
+        project = ROOT / "packages" / "mcp-client-cli" / "pyproject.toml"
+        info = tomllib.loads(project.read_text(encoding="utf-8"))["project"]
+        commit = "unknown"
+        if (ROOT / ".git").exists() and shutil.which("git"):
+            commit = subprocess.check_output(
+                ["git", "rev-parse", "HEAD"], cwd=ROOT, text=True
+            ).strip()
+        with tempfile.TemporaryDirectory() as directory:
+            subprocess.run(
+                [
+                    "uv",
+                    "build",
+                    "--quiet",
+                    "--offline",
+                    "--no-build-isolation",
+                    "--python",
+                    sys.executable,
+                    "--package",
+                    info["name"],
+                    "--out-dir",
+                    directory,
+                ],
+                cwd=ROOT,
+                check=True,
+            )
+            # Exercise the wheel produced from the sdist, outside the checkout.
+            wheel = next(Path(directory).glob("*.whl"))
+            output = subprocess.check_output(
+                [sys.executable, "-m", "mcp_client_cli.cli", "--version"],
+                cwd=directory,
+                env={**os.environ, "PYTHONPATH": str(wheel), "PATH": ""},
+                text=True,
+            )
+        self.assertEqual(
+            output.splitlines(),
+            [
+                f"{info['name']} {info['version']}",
+                info["description"],
+                f"Git commit {commit}",
+            ],
+        )
 
     def test_installs_from_local_source_and_verifies_the_cli(self) -> None:
         with tempfile.TemporaryDirectory(prefix="uv tool install ") as directory:

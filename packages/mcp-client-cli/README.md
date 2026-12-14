@@ -6,6 +6,7 @@
 
 ```bash
 /bin/bash -c 'exec uv run --locked --package mcp-client-cli -- mcp-client-cli --help'
+/bin/bash -c 'exec uv run --locked --package mcp-client-cli -- mcp-client-cli --version'
 /bin/bash -c 'exec uv run --locked --package mcp-client-cli -- mcp-client-cli registry list'
 ```
 
