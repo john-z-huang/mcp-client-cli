@@ -16,6 +16,8 @@
 
 ## 文档
 
+安装 [MCP 客户端](packages/mcp-client-cli/README.md) 即可使用注册表功能。配置读写模块随客户端一起发行。
+
 | 想做什么 | 指南 |
 | --- | --- |
 | 安装、更新或迁移客户端 | [安装指南](docs/installation.md) |
