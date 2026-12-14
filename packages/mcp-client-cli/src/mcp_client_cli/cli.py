@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import sys
 from typing import Any
 
 from mcp_client_core import ClientError, commands
@@ -13,7 +14,13 @@ from .arguments import parse_args
 
 
 def _emit(record: dict[str, Any]) -> None:
-    print(json.dumps({"schema_version": 1, **record}, ensure_ascii=True), flush=True)
+    line = json.dumps({"schema_version": 1, **record}, ensure_ascii=False)
+    buffer = getattr(sys.stdout, "buffer", None)
+    if buffer is None:
+        print(line, flush=True)
+        return
+    buffer.write((line + "\n").encode("utf-8", errors="backslashreplace"))
+    buffer.flush()
 
 
 async def _event(event: dict[str, Any]) -> None:
