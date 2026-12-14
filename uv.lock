@@ -10,8 +10,8 @@ resolution-markers = [
 [manifest]
 members = [
     "mcp-client-cli",
-    "mcp-client-core",
     "mcp-client-protocol-impl",
+    "mcp-client-protocol-wrap",
     "mcp-servers-config",
 ]
 
@@ -356,36 +356,17 @@ wheels = [
 
 [[package]]
 name = "mcp-client-cli"
-version = "0.3.1"
+version = "0.3.2"
 source = { editable = "packages/mcp-client-cli" }
 dependencies = [
-    { name = "mcp-client-core" },
-]
-
-[package.metadata]
-requires-dist = [{ name = "mcp-client-core", editable = "packages/mcp-client-core" }]
-
-[[package]]
-name = "mcp-client-core"
-version = "0.3.0"
-source = { editable = "packages/mcp-client-core" }
-dependencies = [
-    { name = "anyio" },
-    { name = "jsonschema" },
-    { name = "mcp" },
-    { name = "mcp-servers-config" },
-    { name = "pydantic" },
-    { name = "referencing" },
+    { name = "mcp-client-protocol-impl" },
+    { name = "mcp-client-protocol-wrap" },
 ]
 
 [package.metadata]
 requires-dist = [
-    { name = "anyio", specifier = ">=4,<5" },
-    { name = "jsonschema", specifier = ">=4.18,<5" },
-    { name = "mcp", specifier = ">=2.3,<3" },
-    { name = "mcp-servers-config", editable = "packages/mcp-servers-config" },
-    { name = "pydantic", specifier = ">=2,<3" },
-    { name = "referencing", specifier = ">=0.28,<1" },
+    { name = "mcp-client-protocol-impl", editable = "packages/mcp-client-protocol-impl" },
+    { name = "mcp-client-protocol-wrap", editable = "packages/mcp-client-protocol-wrap" },
 ]
 
 [[package]]
@@ -407,6 +388,23 @@ requires-dist = [
     { name = "mcp", specifier = ">=2.3,<3" },
     { name = "pydantic", specifier = ">=2,<3" },
     { name = "referencing", specifier = ">=0.28,<1" },
+]
+
+[[package]]
+name = "mcp-client-protocol-wrap"
+version = "0.0.1"
+source = { editable = "packages/mcp-client-protocol-wrap" }
+dependencies = [
+    { name = "mcp-client-protocol-impl" },
+    { name = "mcp-servers-config" },
+    { name = "pydantic" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "mcp-client-protocol-impl", editable = "packages/mcp-client-protocol-impl" },
+    { name = "mcp-servers-config", editable = "packages/mcp-servers-config" },
+    { name = "pydantic", specifier = ">=2,<3" },
 ]
 
 [[package]]

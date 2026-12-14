@@ -6,7 +6,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal, NotRequired, TypedDict
 
-from .api import EventHandler, execute, execute_batch, request_outcome
+from mcp_client_protocol_impl import EventHandler
+
+from .api import execute, execute_batch, request_outcome
 from .registry import ProtocolMode, Registry
 from .registry_file import parse_server_config
 from .worker import open_worker, worker_request

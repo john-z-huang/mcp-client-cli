@@ -6,7 +6,7 @@ from pathlib import Path
 
 from mcp_client_cli import ClientError
 from mcp_client_cli.arguments import parse_args
-from mcp_client_core import commands
+from mcp_client_protocol_wrap import commands
 
 
 class ArgumentTests(unittest.TestCase):

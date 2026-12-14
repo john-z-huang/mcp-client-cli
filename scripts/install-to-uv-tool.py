@@ -15,7 +15,11 @@ import sys
 from pathlib import Path
 
 PACKAGE = "mcp-client-cli"
-DEPENDENCIES = ("mcp-client-core", "mcp-servers-config")
+DEPENDENCIES = (
+    "mcp-client-protocol-impl",
+    "mcp-client-protocol-wrap",
+    "mcp-servers-config",
+)
 SOURCE = Path(__file__).resolve().parents[1] / "packages" / PACKAGE
 EXECUTABLE = PACKAGE
 

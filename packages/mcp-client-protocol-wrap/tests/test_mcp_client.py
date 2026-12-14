@@ -5,9 +5,8 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import patch
 
-from mcp_client_core import (
+from mcp_client_protocol_wrap import (
     ClientError,
     Registry,
     ServerConfig,
@@ -45,68 +44,17 @@ class StandaloneMCPClientTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(reply["error"]["code"], "tool_error")
         self.assertTrue(reply["result"]["isError"])
 
-    async def test_server_info_does_not_discover_or_call_tools(self):
-        with (
-            patch("mcp_client_core.protocol.Client.list_tools") as listing,
-            patch("mcp_client_core.protocol.Client.call_tool") as calling,
-        ):
-            info = await execute(self.registry, "fixture", "server/info")
-            self.assertIn("tools", info["capabilities"])
-            listing.assert_not_called()
-            calling.assert_not_called()
-
-    async def test_standard_methods_on_both_versions_and_pagination(self):
-        self.registry.add(
-            "legacy",
-            self.config.model_copy(
-                update={"args": [*self.config.args, "--legacy-only"]}
-            ),
-        )
-        for name, version in (("fixture", "2026-07-28"), ("legacy", "2025-11-25")):
-            async with open_session(self.registry, name) as session:
-                info = await session.request("server/info")
-                self.assertEqual(info["protocolVersion"], version)
-                listing = await session.request("tools/list")
-                self.assertTrue(listing["nextCursor"])
-                schema = await session.request("tools/schema", {"name": "state"})
-                self.assertEqual(schema["inputSchema"]["type"], "object")
-                extra = await session.request(
-                    "tools/call", {"name": "extra", "arguments": {"label": "available"}}
-                )
-                self.assertEqual(extra["structuredContent"]["value"], "available")
-                with self.assertRaises(ClientError) as rpc:
-                    await session.request(
-                        "tools/call",
-                        {"name": "echo", "arguments": {"label": "rpc-error"}},
-                    )
-                self.assertEqual(
-                    (rpc.exception.code, rpc.exception.rpc_code), ("rpc_error", -32602)
-                )
-                for method, params, key in (
-                    ("resources/list", {}, "resources"),
-                    ("resources/templates/list", {}, "resourceTemplates"),
-                    ("resources/read", {"uri": "fixture://entry"}, "contents"),
-                    ("prompts/list", {}, "prompts"),
-                    ("prompts/get", {"name": "welcome"}, "messages"),
-                    (
-                        "completion/complete",
-                        {
-                            "ref": {"type": "ref/prompt", "name": "welcome"},
-                            "argument": {"name": "person", "value": "Al"},
-                        },
-                        "completion",
-                    ),
-                ):
-                    with self.subTest(version=version, method=method):
-                        self.assertTrue((await session.request(method, params))[key])
-                if name == "legacy":
-                    await session.request("ping")
-                    await session.request(
-                        "resources/subscribe", {"uri": "fixture://entry"}
-                    )
-                    await session.request(
-                        "resources/unsubscribe", {"uri": "fixture://entry"}
-                    )
+    async def test_schema_and_call_discover_later_pages(self):
+        async with open_session(self.registry, "fixture") as session:
+            schema = await session.request("tools/schema", {"name": "state"})
+            self.assertEqual(schema["inputSchema"]["type"], "object")
+            result = await session.request(
+                "tools/call", {"name": "extra", "arguments": {"label": "available"}}
+            )
+            self.assertEqual(result["structuredContent"]["value"], "available")
+            with self.assertRaises(ClientError) as failed:
+                await session.request("tools/call", {"name": "missing"})
+            self.assertEqual(failed.exception.code, "tool_not_found")
 
     async def test_update_delete_readd_and_project_isolation(self):
         other_dir = self.root / "other"
@@ -221,46 +169,6 @@ class StandaloneMCPClientTests(unittest.IsolatedAsyncioTestCase):
             with self.assertRaises(asyncio.CancelledError):
                 await pending
             await asyncio.wait_for(session.wait_closed(), 5)
-
-    async def test_input_callback_in_legacy_and_modern_protocols(self):
-        for mode in ("legacy", "auto"):
-            self.registry.update(
-                "fixture",
-                self.config.model_copy(
-                    update={
-                        "mode": mode,
-                        "elicitation": True,
-                        "sampling": True,
-                        "roots": [self.root],
-                    }
-                ),
-            )
-            events = []
-
-            async def reply(event):
-                events.append(event)
-                if event["method"] == "sampling/createMessage":
-                    return {
-                        "role": "assistant",
-                        "model": "test",
-                        "content": {"type": "text", "text": "sampled"},
-                    }
-                return {"action": "accept", "content": {"label": mode}}
-
-            async with open_session(
-                self.registry, "fixture", on_input=reply
-            ) as session:
-                response = await session.request("tools/call", {"name": "ask"})
-                assisted = await session.request("tools/call", {"name": "assist"})
-            self.assertEqual(response["structuredContent"]["value"], mode)
-            self.assertEqual(
-                assisted["structuredContent"]["value"],
-                {"root": self.root.as_uri(), "sample": "sampled"},
-            )
-            self.assertEqual(
-                [event["method"] for event in events],
-                ["elicitation/create", "sampling/createMessage"],
-            )
 
     async def test_startup_request_and_session_deadlines(self):
         hanging = self.config.model_copy(

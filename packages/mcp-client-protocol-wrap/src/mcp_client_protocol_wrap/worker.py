@@ -17,9 +17,10 @@ from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
-from .api import EventHandler, Session, open_session
+from mcp_client_protocol_impl import ClientError, EventHandler
+
+from .api import Session, open_session
 from .registry import (
-    ClientError,
     ProtocolMode,
     RegisteredServer,
     Registry,

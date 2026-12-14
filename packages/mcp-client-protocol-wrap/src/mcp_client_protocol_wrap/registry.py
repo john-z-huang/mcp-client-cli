@@ -10,9 +10,9 @@ from pathlib import Path
 from typing import Literal
 from uuid import uuid4
 
+from mcp_client_protocol_impl import ClientError
 from pydantic import ValidationError
 
-from .errors import ClientError
 from .registry_file import (
     ProtocolMode,
     RegisteredServer,

@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from mcp_client_core import ClientError, Registry, ServerConfig
+from mcp_client_protocol_wrap import ClientError, Registry, ServerConfig
 
 
 class RegistryFileTests(unittest.TestCase):

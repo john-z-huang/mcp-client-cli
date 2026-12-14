@@ -1,10 +1,13 @@
 [project]
 name = "mcp-client-cli"
-version = "0.3.1"
+version = "0.3.2"
 description = "Command-line interface for the STDIO MCP client"
 readme = "README.md"
 requires-python = ">=3.11"
-dependencies = ["mcp-client-core==0.3.0"]
+dependencies = [
+    "mcp-client-protocol-impl==0.0.1",
+    "mcp-client-protocol-wrap==0.0.1",
+]
 
 [project.scripts]
 mcp-client-cli = "mcp_client_cli.cli:main"
@@ -22,7 +25,8 @@ cache-keys = [
 ]
 
 [tool.uv.sources]
-mcp-client-core = { workspace = true }
+mcp-client-protocol-impl = { workspace = true }
+mcp-client-protocol-wrap = { workspace = true }
 
 [build-system]
 requires = ["hatchling"]

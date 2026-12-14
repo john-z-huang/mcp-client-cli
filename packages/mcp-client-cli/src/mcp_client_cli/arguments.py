@@ -9,7 +9,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Never
 
-from mcp_client_core import ClientError, commands
+from mcp_client_protocol_impl import ClientError
+from mcp_client_protocol_wrap import commands
 
 
 @dataclass(frozen=True)
