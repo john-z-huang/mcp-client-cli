@@ -11,6 +11,7 @@ resolution-markers = [
 members = [
     "mcp-client-cli",
     "mcp-client-core",
+    "mcp-client-protocol-impl",
     "mcp-servers-config",
 ]
 
@@ -383,6 +384,27 @@ requires-dist = [
     { name = "jsonschema", specifier = ">=4.18,<5" },
     { name = "mcp", specifier = ">=2.3,<3" },
     { name = "mcp-servers-config", editable = "packages/mcp-servers-config" },
+    { name = "pydantic", specifier = ">=2,<3" },
+    { name = "referencing", specifier = ">=0.28,<1" },
+]
+
+[[package]]
+name = "mcp-client-protocol-impl"
+version = "0.0.1"
+source = { editable = "packages/mcp-client-protocol-impl" }
+dependencies = [
+    { name = "anyio" },
+    { name = "jsonschema" },
+    { name = "mcp" },
+    { name = "pydantic" },
+    { name = "referencing" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "anyio", specifier = ">=4,<5" },
+    { name = "jsonschema", specifier = ">=4.18,<5" },
+    { name = "mcp", specifier = ">=2.3,<3" },
     { name = "pydantic", specifier = ">=2,<3" },
     { name = "referencing", specifier = ">=0.28,<1" },
 ]

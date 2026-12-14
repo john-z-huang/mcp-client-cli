@@ -2,6 +2,7 @@
 members = [
     "packages/mcp-client-cli",
     "packages/mcp-client-core",
+    "packages/mcp-client-protocol-impl",
     "packages/mcp-servers-config",
 ]
 
