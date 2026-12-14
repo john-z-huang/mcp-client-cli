@@ -30,7 +30,7 @@ class ClientSetupTests(unittest.TestCase):
                 "esac\n",
                 encoding="utf-8",
             )
-            cli = bin_dir / "dev_agent_toolkit_mcp_client_cli"
+            cli = bin_dir / "mcp_client_cli"
             cli.write_text(
                 '#!/bin/bash\nprintf "%s\\0" "${0##*/}" "$@" >> "$CALL_LOG"\n'
                 'printf "usage: %s [-h]\\n" "${0##*/}"\n',
@@ -48,7 +48,7 @@ class ClientSetupTests(unittest.TestCase):
             }
             source = str(ROOT)
             install = ["tool", "install", "--managed-python"]
-            package = ["--reinstall-package", "dev-agent-toolkit-mcp-client", source]
+            package = ["--reinstall-package", "mcp-client-cli", source]
             verify = ["tool", "dir", "--bin", cli.name, "--help"]
             for options, install_status, status, expected in (
                 (["--help"], 0, 0, []),

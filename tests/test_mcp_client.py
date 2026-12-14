@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from dev_agent_toolkit_mcp_client import (
+from mcp_client_cli import (
     ClientError,
     Registry,
     ServerConfig,
@@ -40,7 +40,7 @@ class StandaloneMCPClientTests(unittest.IsolatedAsyncioTestCase):
             sys.executable,
             "-B",
             "-m",
-            "dev_agent_toolkit_mcp_client.cli",
+            "mcp_client_cli.cli",
             "--registry",
             str(registry_path or self.registry.path),
             *args,
