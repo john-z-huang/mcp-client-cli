@@ -7,6 +7,17 @@ resolution-markers = [
     "python_full_version < '3.12' or (python_full_version >= '3.12' and python_full_version < '3.14' and sys_platform != 'emscripten')",
 ]
 
+[manifest]
+members = [
+    "mcp-client-cli",
+]
+
+[manifest.dependency-groups]
+dev = [
+    { name = "ruff", specifier = ">=0.17.4" },
+    { name = "ty", specifier = ">=0.0.96" },
+]
+
 [[package]]
 name = "annotated-types"
 version = "0.8.0"
@@ -326,19 +337,13 @@ wheels = [
 [[package]]
 name = "mcp-client-cli"
 version = "0.2.0"
-source = { editable = "." }
+source = { editable = "packages/mcp-client-cli" }
 dependencies = [
     { name = "anyio" },
     { name = "jsonschema" },
     { name = "mcp" },
     { name = "pydantic" },
     { name = "referencing" },
-]
-
-[package.dev-dependencies]
-dev = [
-    { name = "ruff" },
-    { name = "ty" },
 ]
 
 [package.metadata]
@@ -348,12 +353,6 @@ requires-dist = [
     { name = "mcp", specifier = ">=2.3,<3" },
     { name = "pydantic", specifier = ">=2,<3" },
     { name = "referencing", specifier = ">=0.28,<1" },
-]
-
-[package.metadata.requires-dev]
-dev = [
-    { name = "ruff", specifier = ">=0.17.4" },
-    { name = "ty", specifier = ">=0.0.96" },
 ]
 
 [[package]]

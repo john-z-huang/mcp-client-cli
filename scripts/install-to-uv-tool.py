@@ -14,8 +14,8 @@ import subprocess
 import sys
 from pathlib import Path
 
-SOURCE = Path(__file__).resolve().parents[1]
 PACKAGE = "mcp-client-cli"
+SOURCE = Path(__file__).resolve().parents[1] / "packages" / PACKAGE
 EXECUTABLE = "mcp_client_cli"
 
 
