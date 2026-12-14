@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-INSTALLER = ROOT / "scripts" / "install-uv-tool.py"
+INSTALLER = ROOT / "scripts" / "install-to-uv-tool.py"
 
 
 @unittest.skipUnless(Path("/bin/bash").is_file(), "requires Bash")

@@ -4,10 +4,10 @@ MCP Client CLI 支持 macOS 和 Linux，要求 Python 3.11 或更高版本。以
 
 ## 从本地源码安装
 
-在仓库根目录运行[安装脚本](../scripts/install-uv-tool.py)。脚本通过 `uv tool install` 安装当前源码，然后从 uv 的可执行文件目录运行 `mcp_client_cli --help` 验证安装。安装过程独立于编辑器和 Code Agent。
+在仓库根目录运行[安装脚本](../scripts/install-to-uv-tool.py)。脚本通过 `uv tool install` 安装当前源码，然后从 uv 的可执行文件目录运行 `mcp_client_cli --help` 验证安装。安装过程独立于编辑器和 Code Agent。
 
 ```bash
-/bin/bash -c 'exec uv run --managed-python -- scripts/install-uv-tool.py'
+/bin/bash -c 'exec uv run --managed-python -- scripts/install-to-uv-tool.py'
 ```
 
 修改源码后再次运行脚本即可更新安装，即使版本号没有变化。加 `--dry-run` 可预览安装和验证步骤，加 `--force` 可强制重装。

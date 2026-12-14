@@ -35,7 +35,7 @@ include = [
     "pyproject.toml",
     "README.md",
     "docs/*.md",
-    "scripts/install-uv-tool.py",
+    "scripts/install-to-uv-tool.py",
 ]
 
 [tool.ruff]
