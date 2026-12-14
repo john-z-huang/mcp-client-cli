@@ -52,6 +52,23 @@
 /bin/bash -c 'exec mcp-client-cli request local tools/list --session "$1" --json "$2"' _ '<session_id>' '{"cursor":"<nextCursor>"}'
 ```
 
+## 按需查询 Skill
+
+先用 `server info` 核对 [Skills 能力](protocol.md#skills-扩展)。以下示例使用已登记的服务，也可以换成本地程序路径。知道入口 URI 时可直接调用 `skills/get`，需要正文时再向同一服务发送 `resources/read`。
+
+```bash
+/bin/bash -c 'exec mcp-client-cli request dev-agent-toolkit-tools skills/get --json "$1"' _ '{"uri":"skill://dev-agent-toolkit/SKILL.md"}'
+/bin/bash -c 'exec mcp-client-cli request dev-agent-toolkit-tools resources/directory/read --json "$1"' _ '{"uri":"skill://dev-agent-toolkit/hooks"}'
+/bin/bash -c 'exec mcp-client-cli request dev-agent-toolkit-tools resources/read --json "$1"' _ '{"uri":"skill://dev-agent-toolkit/hooks/index.md"}'
+```
+
+对支持分页的服务，在同一个会话中先取一页。假设第一页返回 `"nextCursor": ""`，第二条请求就传入空字符串。实际调用请使用该页返回的原值，省略 `nextCursor` 时停止。目录翻页时同时保留原目录的 `uri`。
+
+```bash
+/bin/bash -c 'exec mcp-client-cli request local skills/list --session "$1"' _ '<session_id>'
+/bin/bash -c 'exec mcp-client-cli request local skills/list --session "$1" --json "$2"' _ '<session_id>' '{"cursor":""}'
+```
+
 ## 用 JSON 执行多步调用
 
 `batch <server>` 从 `--json`、`--stdin` 或 `--file` 读取步骤数组，在同一连接中按顺序执行，退出时关闭该连接。每步使用 `tool` 和可选的 `arguments`，或者使用 `method` 和可选的 `params`。
