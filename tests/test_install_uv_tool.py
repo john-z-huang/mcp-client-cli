@@ -8,13 +8,13 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SETUP = ROOT / "scripts" / "setup-codex-mcp-client.py"
+INSTALLER = ROOT / "scripts" / "install-to-uv-tool.py"
 
 
 @unittest.skipUnless(Path("/bin/bash").is_file(), "requires Bash")
-class ClientSetupTests(unittest.TestCase):
-    def test_codex_client_setup_installs_from_source_and_verifies_the_cli(self) -> None:
-        with tempfile.TemporaryDirectory(prefix="codex client setup ") as directory:
+class UvToolInstallTests(unittest.TestCase):
+    def test_installs_from_local_source_and_verifies_the_cli(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="uv tool install ") as directory:
             root = Path(directory).resolve()
             bin_dir = root / "tool bin"
             bin_dir.mkdir()
@@ -38,13 +38,11 @@ class ClientSetupTests(unittest.TestCase):
             )
             for path in (uv, cli):
                 path.chmod(0o755)
-            codex_home = root / "codex"
             env = {
                 **os.environ,
                 "PATH": f"{root}:/usr/bin:/bin",
                 "TOOL_BIN": str(bin_dir),
                 "CALL_LOG": str(log),
-                "CODEX_HOME": str(codex_home),
             }
             source = str(ROOT)
             install = ["tool", "install", "--managed-python"]
@@ -60,7 +58,7 @@ class ClientSetupTests(unittest.TestCase):
                 with self.subTest(options=options, install_status=install_status):
                     log.write_bytes(b"")
                     result = subprocess.run(
-                        [sys.executable, str(SETUP), *options],
+                        [sys.executable, str(INSTALLER), *options],
                         cwd=root,
                         env={**env, "INSTALL_STATUS": str(install_status)},
                         capture_output=True,
@@ -71,8 +69,9 @@ class ClientSetupTests(unittest.TestCase):
                     self.assertEqual(
                         log.read_bytes().decode().split("\0")[:-1], expected
                     )
-                    self.assertFalse(codex_home.exists())
                     if options == ["--dry-run"]:
                         self.assertIn(source, result.stdout)
+                        self.assertIn("uv tool install", result.stdout)
+                        self.assertIn(cli.name, result.stdout)
                     if expected and status == 0:
                         self.assertIn(str(cli), result.stdout)

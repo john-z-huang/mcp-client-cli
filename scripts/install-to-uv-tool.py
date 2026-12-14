@@ -3,7 +3,7 @@
 # requires-python = ">=3.11"
 # dependencies = []
 # ///
-"""从当前源码安装并验证供 Codex 调用的 MCP Client CLI。"""
+"""通过 uv tool 从本地源码安装并验证 mcp_client_cli。"""
 
 from __future__ import annotations
 
@@ -28,12 +28,14 @@ def _run(argv: list[str], *, timeout: int = 30) -> str:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--force", action="store_true", help="强制重新安装 uv tool")
+    parser.add_argument(
+        "--force", action="store_true", help="强制重新安装 mcp_client_cli"
+    )
     parser.add_argument("--dry-run", action="store_true", help="仅显示安装和验证计划")
     args = parser.parse_args(argv)
     if args.dry_run:
         action = "强制重新安装" if args.force else "安装"
-        print(f"将从 {SOURCE} {action} {PACKAGE}")
+        print(f"将通过 uv tool install 从 {SOURCE} {action} {PACKAGE}")
         print(f"将通过 uv tool dir --bin 定位并执行 {EXECUTABLE} --help")
         return 0
 

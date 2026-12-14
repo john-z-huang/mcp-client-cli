@@ -29,7 +29,14 @@ dev = ["ruff>=0.17.4", "ty>=0.0.96"]
 packages = ["mcp_client_cli", "mcp_client.py"]
 
 [tool.hatch.build.targets.sdist]
-include = ["mcp_client_cli", "mcp_client.py", "pyproject.toml", "README.md"]
+include = [
+    "mcp_client_cli",
+    "mcp_client.py",
+    "pyproject.toml",
+    "README.md",
+    "docs/*.md",
+    "scripts/install-to-uv-tool.py",
+]
 
 [tool.ruff]
 target-version = "py311"

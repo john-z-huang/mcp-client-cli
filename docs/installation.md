@@ -1,0 +1,40 @@
+# 安装指南
+
+MCP Client CLI 支持 macOS 和 Linux，要求 Python 3.11 或更高版本。以下命令使用 uv 管理 Python 和命令行工具。根据源码来源选择一种安装方式即可。
+
+## 从本地源码安装
+
+在仓库根目录运行[安装脚本](../scripts/install-to-uv-tool.py)。脚本通过 `uv tool install` 安装当前源码，然后从 uv 的可执行文件目录运行 `mcp_client_cli --help` 验证安装。安装过程独立于编辑器和 Code Agent。
+
+```bash
+/bin/bash -c 'exec uv run --managed-python -- scripts/install-to-uv-tool.py'
+```
+
+修改源码后再次运行脚本即可更新安装，即使版本号没有变化。加 `--dry-run` 可预览安装和验证步骤，加 `--force` 可强制重装。
+
+## 直接从 GitHub 安装
+
+已安装 Git 和 uv 时，可以直接从远端仓库安装并检查命令入口。
+
+```bash
+/bin/bash -c 'exec uv tool install --managed-python git+https://github.com/john-z-huang/mcp-client-cli.git'
+/bin/bash -c 'exec mcp_client_cli --help'
+```
+
+## 安装本地 wheel
+
+如果已经[构建发行包](development.md)，在仓库根目录运行以下命令。已有安装时可在 `--managed-python` 后加 `--force`。
+
+```bash
+/bin/bash -c 'version=$(uv version --short) && exec uv tool install --managed-python "dist/mcp_client_cli-$version-py3-none-any.whl"'
+```
+
+## 迁移与 Python 导入
+
+uv 将发行包名规范化为 `mcp-client-cli`。从旧版迁移时，请重新安装并将脚本中的命令名和 Python 包名改为 `mcp_client_cli`。已有的服务注册表可继续使用。
+
+使用 [Python API](python-api.md) 时，在调用方的 Python 环境中安装本项目，然后导入 `mcp_client_cli`。原有的 `mcp_client` 导入路径仍可使用。
+
+安装完成后，先[注册本地服务](servers.md)，再[调用工具](cli.md)。
+
+[返回文档目录](../README.md#文档)
