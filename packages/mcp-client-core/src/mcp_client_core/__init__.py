@@ -2,6 +2,7 @@
 
 from .api import Session, execute, execute_batch, open_session
 from .registry import ClientError, Registry, ServerConfig
+from .skills import resolve_skill_uri
 
 __all__ = [
     "ClientError",
@@ -11,4 +12,5 @@ __all__ = [
     "execute",
     "execute_batch",
     "open_session",
+    "resolve_skill_uri",
 ]

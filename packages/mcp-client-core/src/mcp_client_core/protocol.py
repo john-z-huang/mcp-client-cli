@@ -19,6 +19,7 @@ from mcp.shared.exceptions import MCPError
 from mcp.shared.subscriptions import SUBSCRIPTION_ID_META_KEY, event_to_notification
 from pydantic import BaseModel, ValidationError
 
+from . import skills
 from .process import managed_stdio
 from .registry import ClientError, ServerConfig
 from .tasks import TasksExtension
@@ -274,6 +275,12 @@ class ProtocolConnection:
 
     async def _request(self, method: str, params: dict[str, Any]) -> dict[str, Any]:
         client = self._client
+        if method in skills.METHODS:
+            if client.protocol_version != MODERN_VERSION:
+                raise ClientError(
+                    "unsupported_method", "Skills require protocol 2026-07-28"
+                )
+            return _wire(await skills.request(client, method, params))
         if method in _LIST_METHODS:
             page = _checked(types.PaginatedRequestParams, params, "cursor")
             if method == "tools/list":
