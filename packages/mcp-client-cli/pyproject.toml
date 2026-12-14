@@ -1,6 +1,6 @@
 [project]
 name = "mcp-client-cli"
-version = "0.3.0"
+version = "0.3.1"
 description = "Command-line interface for the STDIO MCP client"
 readme = "README.md"
 requires-python = ">=3.11"

@@ -355,7 +355,7 @@ wheels = [
 
 [[package]]
 name = "mcp-client-cli"
-version = "0.3.0"
+version = "0.3.1"
 source = { editable = "packages/mcp-client-cli" }
 dependencies = [
     { name = "mcp-client-core" },

@@ -31,7 +31,7 @@ class MCPClientCLITests(unittest.IsolatedAsyncioTestCase):
         )
         self.registry.add("fixture", self.config)
 
-    async def cli(self, *args, expected=0, stdin=None, registry_path=None):
+    async def cli_stdout(self, *args, expected=0, stdin=None, registry_path=None):
         process = await asyncio.create_subprocess_exec(
             sys.executable,
             "-B",
@@ -54,7 +54,23 @@ class MCPClientCLITests(unittest.IsolatedAsyncioTestCase):
                 process.kill()
                 await process.wait()
         self.assertEqual(process.returncode, expected, (stdout, stderr))
+        return stdout
+
+    async def cli(self, *args, **kwargs):
+        stdout = await self.cli_stdout(*args, **kwargs)
         return [json.loads(line) for line in stdout.splitlines()]
+
+    async def test_cli_outputs_utf8_json(self):
+        label = '中文🌏\n"引号"\\路径'
+        with patch.dict(os.environ, PYTHONIOENCODING="ascii"):
+            stdout = await self.cli_stdout(
+                "call", "fixture", "echo", "--arg", "label", label
+            )
+        self.assertIn("中文🌏".encode("utf-8"), stdout)
+        self.assertEqual(stdout.count(b"\n"), 1)
+        self.assertEqual(
+            json.loads(stdout)["result"]["structuredContent"]["value"], label
+        )
 
     async def test_registered_id_precedes_path_and_direct_calls_do_not_register(self):
         program = self.root / "fixture"

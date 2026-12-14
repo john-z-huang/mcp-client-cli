@@ -94,7 +94,7 @@ JSON
 
 ## 输出和退出码
 
-除 `--help` 和 `--version` 外，命令默认输出一个带 `schema_version` 的 JSON 结果。
+除 `--help` 和 `--version` 外，命令默认输出一个带 `schema_version` 的 JSON 结果。结果、错误和事件均以 UTF-8 写入标准输出，每行一条 JSON 记录。中文和 Emoji 直接显示，字符串中的换行符等仍按 JSON 规则转义。
 
 | 退出码 | 含义 |
 | --- | --- |
