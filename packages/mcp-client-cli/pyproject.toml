@@ -1,17 +1,10 @@
 [project]
 name = "mcp-client-cli"
 version = "0.2.1"
-description = "Standalone STDIO MCP client and Python API"
+description = "Command-line interface for the STDIO MCP client"
 readme = "README.md"
 requires-python = ">=3.11"
-dependencies = [
-    "anyio>=4,<5",
-    "jsonschema>=4.18,<5",
-    "mcp>=2.3,<3",
-    "mcp-servers-config==0.2.0",
-    "pydantic>=2,<3",
-    "referencing>=0.28,<1",
-]
+dependencies = ["mcp-client-core==0.2.1"]
 
 [project.scripts]
 mcp-client-cli = "mcp_client_cli.cli:main"
@@ -19,12 +12,23 @@ mcp-client-cli = "mcp_client_cli.cli:main"
 [project.urls]
 Repository = "https://github.com/john-z-huang/mcp-client-cli"
 
+[tool.uv]
+cache-keys = [
+    { file = "pyproject.toml" },
+    { file = "hatch_build.py" },
+    { file = "README.md" },
+    { file = "src/**/*.py" },
+    { git = { commit = true } },
+]
+
 [tool.uv.sources]
-mcp-servers-config = { workspace = true }
+mcp-client-core = { workspace = true }
 
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"
+
+[tool.hatch.build.hooks.custom]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/mcp_client_cli", "src/mcp_client.py"]

@@ -1,8 +1,12 @@
 [tool.uv.workspace]
-members = ["packages/mcp-client-cli", "packages/mcp-servers-config"]
+members = [
+    "packages/mcp-client-cli",
+    "packages/mcp-client-core",
+    "packages/mcp-servers-config",
+]
 
 [dependency-groups]
-dev = ["ruff>=0.17.4", "ty>=0.0.96"]
+dev = ["hatchling", "ruff>=0.17.4", "ty>=0.0.96"]
 
 [tool.ruff]
 target-version = "py311"

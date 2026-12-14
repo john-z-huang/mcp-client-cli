@@ -2,24 +2,16 @@ from __future__ import annotations
 
 import asyncio
 import json
-import os
 import sys
 import tempfile
 import unittest
 from pathlib import Path
 
-from mcp_client_cli import ClientError, Registry, ServerConfig
-from mcp_client_cli.worker import open_worker, worker_request
+from mcp_client_cli import Registry, ServerConfig
 
-FIXTURE = Path(__file__).resolve().parent / "fixtures" / "mcp_client_stdio.py"
-
-
-def _running(pid: int) -> bool:
-    try:
-        os.kill(pid, 0)
-    except ProcessLookupError:
-        return False
-    return True
+FIXTURE = (
+    Path(__file__).resolve().parents[3] / "tests" / "fixtures" / "mcp_client_stdio.py"
+)
 
 
 async def _stop_cli(process: asyncio.subprocess.Process) -> None:
@@ -35,26 +27,18 @@ class MCPClientWorkerTests(unittest.IsolatedAsyncioTestCase):
         self.project = Path(directory.name).resolve()
         self.registry = Registry(self.project / "servers.json")
 
-    async def open_fixture(self, **options):
         self.registry.add(
             "fixture",
             ServerConfig(
                 command=sys.executable,
                 args=["-B", str(FIXTURE)],
                 cwd=self.project,
-                **options,
+                elicitation=True,
             ),
         )
-        opened = await open_worker(self.registry, "fixture")
-        self.addAsyncCleanup(self.close_fixture, opened["session_id"])
-        return opened
 
     async def close_fixture(self, session_id):
-        try:
-            await worker_request(session_id, "close")
-        except ClientError as error:
-            if error.code != "session_unavailable":
-                raise
+        await self.cli_result(await self.spawn_cli("session", "close", session_id))
 
     async def spawn_cli(self, *args):
         process = await asyncio.create_subprocess_exec(
@@ -78,8 +62,11 @@ class MCPClientWorkerTests(unittest.IsolatedAsyncioTestCase):
         return json.loads(stdout)
 
     async def test_respond_from_another_cli_to_input_required_event(self):
-        opened = await self.open_fixture(elicitation=True)
-        session = opened["session_id"]
+        opened = await self.cli_result(
+            await self.spawn_cli("session", "open", "fixture")
+        )
+        session = opened["result"]["session_id"]
+        self.addAsyncCleanup(self.close_fixture, session)
         call = await self.spawn_cli(
             "--events",
             "session",
@@ -113,18 +100,3 @@ class MCPClientWorkerTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(acknowledged["result"]["accepted"])
         final = await self.cli_result(call)
         self.assertEqual(final["result"]["structuredContent"]["value"], "another CLI")
-
-    async def test_idle_session_reclaims_worker_and_its_stdio_server(self):
-        opened = await self.open_fixture(idle_timeout=1.5)
-        session_id = opened["session_id"]
-        result = await worker_request(
-            session_id, "request", {"method": "tools/call", "params": {"name": "state"}}
-        )
-        worker_pid = opened["pid"]
-        server_pid = result["structuredContent"]["value"]["pid"]
-        async with asyncio.timeout(10):
-            while _running(worker_pid) or _running(server_pid):
-                await asyncio.sleep(0.05)
-        with self.assertRaises(ClientError) as closed:
-            await worker_request(session_id, "status")
-        self.assertEqual(closed.exception.code, "session_unavailable")

@@ -1,0 +1,14 @@
+"""Standalone client for registered servers and local MCP executables."""
+
+from .api import Session, execute, execute_batch, open_session
+from .registry import ClientError, Registry, ServerConfig
+
+__all__ = [
+    "ClientError",
+    "Registry",
+    "ServerConfig",
+    "Session",
+    "execute",
+    "execute_batch",
+    "open_session",
+]

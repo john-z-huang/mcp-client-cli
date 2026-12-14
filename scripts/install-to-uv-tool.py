@@ -15,7 +15,7 @@ import sys
 from pathlib import Path
 
 PACKAGE = "mcp-client-cli"
-CONFIG_PACKAGE = "mcp-servers-config"
+DEPENDENCIES = ("mcp-client-core", "mcp-servers-config")
 SOURCE = Path(__file__).resolve().parents[1] / "packages" / PACKAGE
 EXECUTABLE = PACKAGE
 
@@ -35,7 +35,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.dry_run:
         action = "强制重新安装" if args.force else "安装"
         print(f"将通过 uv tool install 从 {SOURCE} {action} {PACKAGE}")
-        print(f"将同步更新工作区依赖 {CONFIG_PACKAGE}")
+        print(f"将同步更新工作区依赖 {'、'.join(DEPENDENCIES)}")
         print(f"将通过 uv tool dir --bin 定位并执行 {EXECUTABLE} --help")
         return 0
 
@@ -47,7 +47,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.force:
         install.append("--force")
     try:
-        for package in (PACKAGE, CONFIG_PACKAGE):
+        for package in (PACKAGE, *DEPENDENCIES):
             install.extend(["--reinstall-package", package])
         _run([*install, str(SOURCE)], timeout=300)
     except (OSError, subprocess.SubprocessError):

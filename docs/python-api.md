@@ -1,13 +1,13 @@
 # Python API
 
-在调用方的 Python 环境中[安装项目](installation.md)。Python API 和命令行共用[服务查找规则](servers.md#直接运行本地服务)。`execute`、`execute_batch` 和 `open_session` 都接受服务 ID、命令名或可执行文件路径。
+在调用方的 Python 环境中[安装核心包及配置依赖](installation.md#迁移与-python-导入)。安装 CLI 后，原有的 `from mcp_client_cli import ...` 和 `from mcp_client import ...` 也可继续使用。Python API 和命令行共用[服务查找规则](servers.md#直接运行本地服务)。`execute`、`execute_batch` 和 `open_session` 都接受服务 ID、命令名或可执行文件路径。
 
 ## 在同一会话中查询服务和工具
 
 下面的示例直接启动本地程序，取得服务信息和第一页工具列表。未创建注册表文件时也可以调用。换用已登记的服务时，把路径换成服务 ID 即可。
 
 ```python
-from mcp_client_cli import Registry, open_session
+from mcp_client_core import Registry, open_session
 
 
 async def discover():
