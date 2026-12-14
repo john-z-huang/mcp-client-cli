@@ -1,6 +1,6 @@
 # MCP Client CLI
 
-`mcp_client_cli` 让你从终端或 Python 程序调用本地 MCP（Model Context Protocol）服务。命令行工具和异步 Python API 都通过标准输入和输出（STDIO）与服务通信。客户端支持 macOS 和 Linux，要求 Python 3.11 或更高版本。
+在终端中使用 `mcp-client-cli` 命令，或在 Python 程序中导入 `mcp_client_cli`，即可调用本地 MCP（Model Context Protocol）服务。命令行工具和异步 Python API 都通过标准输入和输出（STDIO）与服务通信。客户端支持 macOS 和 Linux，要求 Python 3.11 或更高版本。
 
 ## 项目目标
 

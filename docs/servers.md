@@ -7,17 +7,17 @@
 可用 `registry list` 查看已登记的服务 ID。传入不含 `/` 的名称时，客户端优先使用同名注册项，找不到该项时才在 `PATH` 中查找可执行文件。传入绝对路径或 `./`、`../` 等相对路径会跳过服务 ID 匹配，仍会读取注册表中的全局环境变量配置。直接运行不会创建或修改注册表。
 
 ```bash
-/bin/bash -c 'exec mcp_client_cli registry list'
-/bin/bash -c 'exec mcp_client_cli request dev-agent-toolkit-tools tools/list'
-/bin/bash -c 'exec mcp_client_cli server info "$1"' _ './my-mcp-server'
-/bin/bash -c 'exec mcp_client_cli call "$1" lookup --arg query "$2"' _ '/absolute/path/to/mcp-server' 'example'
+/bin/bash -c 'exec mcp-client-cli registry list'
+/bin/bash -c 'exec mcp-client-cli request dev-agent-toolkit-tools tools/list'
+/bin/bash -c 'exec mcp-client-cli server info "$1"' _ './my-mcp-server'
+/bin/bash -c 'exec mcp-client-cli call "$1" lookup --arg query "$2"' _ '/absolute/path/to/mcp-server' 'example'
 ```
 
 需要解释器或子命令时，用 `--server-args` 传入由字符串组成的 JSON 数组。每个元素作为一个启动参数原样传递，客户端不会用 Shell 解析。直接运行默认使用当前目录和 `auto` 协议模式。需要旧版握手时加 `--mode legacy`。
 
 ```bash
-/bin/bash -c 'exec mcp_client_cli request python3 tools/list --server-args "$1"' _ '["-m","my_mcp_server","--stdio"]'
-/bin/bash -c 'exec mcp_client_cli server info "$1" --server-args "$2" --mode legacy' _ '/absolute/path/to/serena' '["start-mcp-server","--project-from-cwd","--open-web-dashboard","false"]'
+/bin/bash -c 'exec mcp-client-cli request python3 tools/list --server-args "$1"' _ '["-m","my_mcp_server","--stdio"]'
+/bin/bash -c 'exec mcp-client-cli server info "$1" --server-args "$2" --mode legacy' _ '/absolute/path/to/serena' '["start-mcp-server","--project-from-cwd","--open-web-dashboard","false"]'
 ```
 
 `--server-args` 和 `--mode` 仅用于直接启动。已登记的服务使用保存的 `args` 和 `mode`。如果同名注册项存在，想临时指定启动参数，请传入程序路径。注册表读取失败或已登记服务启动失败时，客户端会报告错误，不会改用同名程序。
@@ -37,16 +37,16 @@
 下面的命令用 `local` 作为服务 ID。先注册服务、查看协商结果并列出工具。
 
 ```bash
-/bin/bash -c 'exec mcp_client_cli registry add local --file "$1"' _ 'server.json'
-/bin/bash -c 'exec mcp_client_cli server info local'
-/bin/bash -c 'exec mcp_client_cli request local tools/list'
+/bin/bash -c 'exec mcp-client-cli registry add local --file "$1"' _ 'server.json'
+/bin/bash -c 'exec mcp-client-cli server info local'
+/bin/bash -c 'exec mcp-client-cli request local tools/list'
 ```
 
 从工具列表选择一个工具，将下方的 `lookup` 换成实际名称。先查看参数定义，若工具需要参数，请按[命令行用法](cli.md)传入。
 
 ```bash
-/bin/bash -c 'exec mcp_client_cli request local tools/schema --json "$1"' _ '{"name":"lookup"}'
-/bin/bash -c 'exec mcp_client_cli call local lookup'
+/bin/bash -c 'exec mcp-client-cli request local tools/schema --json "$1"' _ '{"name":"lookup"}'
+/bin/bash -c 'exec mcp-client-cli call local lookup'
 ```
 
 ## 常见服务示例

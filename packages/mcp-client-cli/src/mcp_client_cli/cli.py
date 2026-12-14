@@ -74,7 +74,7 @@ def _server_options(parser: argparse.ArgumentParser, *, reuse: bool = False) -> 
 
 def _parser() -> argparse.ArgumentParser:
     parser = _Parser(
-        prog="mcp_client_cli",
+        prog="mcp-client-cli",
         description="Call registered MCP servers or run local MCP executables over STDIO",
     )
     parser.add_argument("--registry", type=Path, help="use this server registry file")

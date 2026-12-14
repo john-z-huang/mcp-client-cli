@@ -7,8 +7,8 @@
 `call <server> <tool>` 调用服务的工具。省略参数时使用空对象。重复传入 `--arg NAME VALUE` 可设置字符串参数，有数字、布尔值或嵌套对象时，用 `--json`、`--stdin` 或 `--file` 直接传入工具参数对象。直接启动程序时，`--server-args` 单独传给进程。
 
 ```bash
-/bin/bash -c 'exec mcp_client_cli call serena get_current_config'
-/bin/bash -c 'exec mcp_client_cli call serena get_symbols_overview --arg relative_path "$1"' _ 'src/app.py'
+/bin/bash -c 'exec mcp-client-cli call serena get_current_config'
+/bin/bash -c 'exec mcp-client-cli call serena get_symbols_overview --arg relative_path "$1"' _ 'src/app.py'
 ```
 
 `request <server> <method>` 适用于直接发出 MCP 方法请求。`call` 和 `request` 默认执行一次并回收连接及进程。加 `--session <id>` 可复用指定会话的下游连接。
@@ -20,7 +20,7 @@
 例如，在仓库根目录通过 Toolkit 从暂存区起草提交信息时，可以临时传递 OpenAI 凭据和端点。
 
 ```bash
-/bin/bash -c 'exec mcp_client_cli call dev-agent-toolkit-tools generate_git_commit_message --pass-env OPENAI_API_KEY --pass-env OPENAI_BASE_URL --arg repo_path "$PWD"'
+/bin/bash -c 'exec mcp-client-cli call dev-agent-toolkit-tools generate_git_commit_message --pass-env OPENAI_API_KEY --pass-env OPENAI_BASE_URL --arg repo_path "$PWD"'
 ```
 
 持久会话使用执行 `session open` 时的环境。复用会话时，`--session` 与 `--pass-env` 互斥。变量发生变化后，请重新打开会话。
@@ -38,8 +38,8 @@
 分页时也保留同一个 CLI 会话。以下示例从第一页的 `result.nextCursor` 取得游标，作为下一页请求的 `cursor`。
 
 ```bash
-/bin/bash -c 'exec mcp_client_cli request local tools/list --session "$1"' _ '<session_id>'
-/bin/bash -c 'exec mcp_client_cli request local tools/list --session "$1" --json "$2"' _ '<session_id>' '{"cursor":"<nextCursor>"}'
+/bin/bash -c 'exec mcp-client-cli request local tools/list --session "$1"' _ '<session_id>'
+/bin/bash -c 'exec mcp-client-cli request local tools/list --session "$1" --json "$2"' _ '<session_id>' '{"cursor":"<nextCursor>"}'
 ```
 
 ## 用 JSON 执行多步调用
@@ -51,7 +51,7 @@
 例如，在已登记的 Serena 中切换到指定项目并查看活动配置。将 `project` 替换为目标项目的绝对路径。
 
 ```bash
-/bin/bash -c 'exec mcp_client_cli batch serena --stdin' <<'JSON'
+/bin/bash -c 'exec mcp-client-cli batch serena --stdin' <<'JSON'
 [
   {"tool":"initial_instructions"},
   {"tool":"activate_project","arguments":{"project":"/absolute/path/to/project"},
