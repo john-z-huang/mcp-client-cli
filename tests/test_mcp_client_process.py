@@ -11,9 +11,9 @@ from pathlib import Path
 from typing import IO
 from unittest.mock import patch
 
-from dev_agent_toolkit_mcp_client import process
-from dev_agent_toolkit_mcp_client.protocol import connect
-from dev_agent_toolkit_mcp_client.registry import ServerConfig
+from mcp_client_cli import process
+from mcp_client_cli.protocol import connect
+from mcp_client_cli.registry import ServerConfig
 
 
 _STDIO_SERVER = """

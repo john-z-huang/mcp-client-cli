@@ -40,7 +40,7 @@ def _json_options(
 
 def _parser() -> argparse.ArgumentParser:
     parser = _Parser(
-        prog="dev_agent_toolkit_mcp_client_cli",
+        prog="mcp_client_cli",
         description="Call explicitly configured local MCP servers",
     )
     parser.add_argument("--registry", type=Path, help="use this server registry file")

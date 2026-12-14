@@ -1,14 +1,14 @@
 # MCP Client CLI
 
-`dev_agent_toolkit_mcp_client` 是面向本地 STDIO MCP Server 的客户端，支持 macOS、Linux 和 Python 3.11 及更新版本。Shell、脚本和 Code Agent 通过 `dev_agent_toolkit_mcp_client_cli` 发起请求。Python 程序可导入同名发行包的客户端 API，两种方式共用注册表和请求逻辑。
+`mcp_client_cli` 是面向本地 STDIO MCP Server 的客户端，支持 macOS、Linux 和 Python 3.11 及更新版本。命令行工具和 Python 包都使用 `mcp_client_cli` 这个名称，共用服务注册表和请求逻辑。
 
 ## 安装
 
-使用 Git 和 uv 可直接从独立仓库安装。已安装的用户可以沿用原来的命令名和服务注册表。
+使用 Git 和 uv 可直接从独立仓库安装。uv 将发行包名规范化为 `mcp-client-cli`。从旧版迁移时，请重新安装并将脚本中的命令名和 Python 包名改为 `mcp_client_cli`。已有的服务注册表可继续使用。
 
 ```bash
 /bin/bash -c 'exec uv tool install --managed-python git+https://github.com/john-z-huang/mcp-client-cli.git'
-/bin/bash -c 'exec dev_agent_toolkit_mcp_client_cli --help'
+/bin/bash -c 'exec mcp_client_cli --help'
 ```
 
 也可以克隆仓库，在仓库根目录运行源码安装脚本。脚本会刷新同版本的 uv tool 并验证 CLI。加 `--dry-run` 可预览，加 `--force` 可强制重装。
@@ -18,7 +18,7 @@
 /bin/bash -c 'cd mcp-client-cli && exec uv run --managed-python -- scripts/setup-codex-mcp-client.py'
 ```
 
-使用 Python API 时，在调用方的 Python 环境中安装本项目，然后导入 `dev_agent_toolkit_mcp_client`。原有的 `mcp_client` 导入路径仍可使用。
+使用 Python API 时，在调用方的 Python 环境中安装本项目，然后导入 `mcp_client_cli`。原有的 `mcp_client` 导入路径仍可使用。
 
 ## 注册 Server
 
@@ -35,11 +35,11 @@
 ```
 
 ```bash
-/bin/bash -c 'exec dev_agent_toolkit_mcp_client_cli registry add local --file "$1"' _ 'server.json'
-/bin/bash -c 'exec dev_agent_toolkit_mcp_client_cli server info local'
-/bin/bash -c 'exec dev_agent_toolkit_mcp_client_cli request local tools/list'
-/bin/bash -c 'exec dev_agent_toolkit_mcp_client_cli request local tools/schema --json "$1"' _ '{"name":"lookup"}'
-/bin/bash -c 'exec dev_agent_toolkit_mcp_client_cli call local lookup'
+/bin/bash -c 'exec mcp_client_cli registry add local --file "$1"' _ 'server.json'
+/bin/bash -c 'exec mcp_client_cli server info local'
+/bin/bash -c 'exec mcp_client_cli request local tools/list'
+/bin/bash -c 'exec mcp_client_cli request local tools/schema --json "$1"' _ '{"name":"lookup"}'
+/bin/bash -c 'exec mcp_client_cli call local lookup'
 ```
 
 对于 uv tool 安装的服务，先用 `uv tool dir --bin` 查询可执行文件目录，把下表中命令的绝对路径填到 `command`。按上面的命令登记为各自的服务 ID。
@@ -75,14 +75,14 @@
 `call <server> <tool>` 直接调用已登记服务的工具。省略参数时使用空对象。重复传入 `--arg NAME VALUE` 可设置字符串参数，有数字、布尔值或嵌套对象时，用 `--json`、`--stdin` 或 `--file` 直接传入工具参数对象。
 
 ```bash
-/bin/bash -c 'exec dev_agent_toolkit_mcp_client_cli call serena get_current_config'
-/bin/bash -c 'exec dev_agent_toolkit_mcp_client_cli call serena get_symbols_overview --arg relative_path "$1"' _ 'src/app.py'
+/bin/bash -c 'exec mcp_client_cli call serena get_current_config'
+/bin/bash -c 'exec mcp_client_cli call serena get_symbols_overview --arg relative_path "$1"' _ 'src/app.py'
 ```
 
 在仓库根目录，可通过 Toolkit 从暂存区起草提交信息。服务 ID 使用本地登记的名称。
 
 ```bash
-/bin/bash -c 'exec dev_agent_toolkit_mcp_client_cli call dev-agent-toolkit-tools generate_git_commit_message --arg repo_path "$PWD"'
+/bin/bash -c 'exec mcp_client_cli call dev-agent-toolkit-tools generate_git_commit_message --arg repo_path "$PWD"'
 ```
 
 `request <server> <method>` 适用于直接发出 MCP 方法请求。`call` 和 `request` 默认执行一次并回收连接及进程。加 `--session <id>` 可复用指定会话的下游连接。
@@ -96,8 +96,8 @@
 分页时也保留同一个 CLI 会话。以下示例从第一页的 `result.nextCursor` 取得游标，作为下一页请求的 `cursor`。
 
 ```bash
-/bin/bash -c 'exec dev_agent_toolkit_mcp_client_cli request local tools/list --session "$1"' _ '<session_id>'
-/bin/bash -c 'exec dev_agent_toolkit_mcp_client_cli request local tools/list --session "$1" --json "$2"' _ '<session_id>' '{"cursor":"<nextCursor>"}'
+/bin/bash -c 'exec mcp_client_cli request local tools/list --session "$1"' _ '<session_id>'
+/bin/bash -c 'exec mcp_client_cli request local tools/list --session "$1" --json "$2"' _ '<session_id>' '{"cursor":"<nextCursor>"}'
 ```
 
 ### 用 JSON 执行多步调用
@@ -109,7 +109,7 @@
 例如，在已登记的 Serena 中切换到指定项目并查看活动配置。将 `project` 替换为目标项目的绝对路径。
 
 ```bash
-/bin/bash -c 'exec dev_agent_toolkit_mcp_client_cli batch serena --stdin' <<'JSON'
+/bin/bash -c 'exec mcp_client_cli batch serena --stdin' <<'JSON'
 [
   {"tool":"initial_instructions"},
   {"tool":"activate_project","arguments":{"project":"/absolute/path/to/project"},
@@ -130,7 +130,7 @@ JSON
 ## Python API
 
 ```python
-from dev_agent_toolkit_mcp_client import Registry, open_session
+from mcp_client_cli import Registry, open_session
 
 
 async def discover(registry_path):
@@ -170,5 +170,5 @@ async def discover(registry_path):
 需要安装刚构建的 wheel 时，从同一目录运行以下命令。已有安装时可在 `--managed-python` 后加 `--force`。
 
 ```bash
-/bin/bash -c 'version=$(uv version --short) && exec uv tool install --managed-python "dist/dev_agent_toolkit_mcp_client-$version-py3-none-any.whl"'
+/bin/bash -c 'version=$(uv version --short) && exec uv tool install --managed-python "dist/mcp_client_cli-$version-py3-none-any.whl"'
 ```

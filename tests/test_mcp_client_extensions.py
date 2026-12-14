@@ -9,7 +9,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from dev_agent_toolkit_mcp_client import (
+from mcp_client_cli import (
     ClientError,
     Registry,
     ServerConfig,

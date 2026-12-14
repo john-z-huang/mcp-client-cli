@@ -15,8 +15,8 @@ import sys
 from pathlib import Path
 
 SOURCE = Path(__file__).resolve().parents[1]
-PACKAGE = "dev-agent-toolkit-mcp-client"
-EXECUTABLE = "dev_agent_toolkit_mcp_client_cli"
+PACKAGE = "mcp-client-cli"
+EXECUTABLE = "mcp_client_cli"
 
 
 def _run(argv: list[str], *, timeout: int = 30) -> str:

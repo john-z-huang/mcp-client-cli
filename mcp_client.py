@@ -1,6 +1,6 @@
 """Compatibility imports for the original public MCP client API."""
 
-from dev_agent_toolkit_mcp_client import (
+from mcp_client_cli import (
     ClientError as ClientError,
     Registry as Registry,
     ServerConfig as ServerConfig,
