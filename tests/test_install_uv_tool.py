@@ -3,6 +3,7 @@ from __future__ import annotations
 import os
 import subprocess
 import sys
+import sysconfig
 import tempfile
 import unittest
 from pathlib import Path
@@ -13,6 +14,11 @@ INSTALLER = ROOT / "scripts" / "install-to-uv-tool.py"
 
 @unittest.skipUnless(Path("/bin/bash").is_file(), "requires Bash")
 class UvToolInstallTests(unittest.TestCase):
+    def test_installed_cli_help_uses_executable_name(self) -> None:
+        cli = Path(sysconfig.get_path("scripts")) / "mcp-client-cli"
+        usage = subprocess.check_output([cli, "--help"], text=True)
+        self.assertTrue(usage.startswith("usage: mcp-client-cli "), usage)
+
     def test_installs_from_local_source_and_verifies_the_cli(self) -> None:
         with tempfile.TemporaryDirectory(prefix="uv tool install ") as directory:
             root = Path(directory).resolve()
@@ -30,7 +36,7 @@ class UvToolInstallTests(unittest.TestCase):
                 "esac\n",
                 encoding="utf-8",
             )
-            cli = bin_dir / "mcp_client_cli"
+            cli = bin_dir / "mcp-client-cli"
             cli.write_text(
                 '#!/bin/bash\nprintf "%s\\0" "${0##*/}" "$@" >> "$CALL_LOG"\n'
                 'printf "usage: %s [-h]\\n" "${0##*/}"\n',
@@ -79,6 +85,6 @@ class UvToolInstallTests(unittest.TestCase):
                         self.assertIn(source, result.stdout)
                         self.assertIn("mcp-servers-config", result.stdout)
                         self.assertIn("uv tool install", result.stdout)
-                        self.assertIn(cli.name, result.stdout)
+                        self.assertIn(f"{cli.name} --help", result.stdout)
                     if expected and status == 0:
                         self.assertIn(str(cli), result.stdout)

@@ -3,7 +3,7 @@
 # requires-python = ">=3.11"
 # dependencies = []
 # ///
-"""通过 uv tool 从本地源码安装并验证 mcp_client_cli。"""
+"""通过 uv tool 从本地源码安装并验证 mcp-client-cli。"""
 
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ from pathlib import Path
 PACKAGE = "mcp-client-cli"
 CONFIG_PACKAGE = "mcp-servers-config"
 SOURCE = Path(__file__).resolve().parents[1] / "packages" / PACKAGE
-EXECUTABLE = "mcp_client_cli"
+EXECUTABLE = PACKAGE
 
 
 def _run(argv: list[str], *, timeout: int = 30) -> str:
@@ -29,9 +29,7 @@ def _run(argv: list[str], *, timeout: int = 30) -> str:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "--force", action="store_true", help="强制重新安装 mcp_client_cli"
-    )
+    parser.add_argument("--force", action="store_true", help=f"强制重新安装 {PACKAGE}")
     parser.add_argument("--dry-run", action="store_true", help="仅显示安装和验证计划")
     args = parser.parse_args(argv)
     if args.dry_run:

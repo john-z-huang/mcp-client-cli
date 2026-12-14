@@ -1,6 +1,6 @@
 [project]
 name = "mcp-client-cli"
-version = "0.2.0"
+version = "0.2.1"
 description = "Standalone STDIO MCP client and Python API"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -14,7 +14,7 @@ dependencies = [
 ]
 
 [project.scripts]
-mcp_client_cli = "mcp_client_cli.cli:main"
+mcp-client-cli = "mcp_client_cli.cli:main"
 
 [project.urls]
 Repository = "https://github.com/john-z-huang/mcp-client-cli"
