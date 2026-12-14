@@ -21,7 +21,7 @@
 /bin/bash -c 'exec mcp-client-cli call serena get_symbols_overview --arg relative_path "$1"' _ 'src/app.py'
 ```
 
-`request <server> <method>` 适用于直接发出 MCP 方法请求。`call` 和 `request` 默认执行一次并回收连接及进程。加 `--session <id>` 可复用指定会话的下游连接。
+`request <server> <method>` 支持 MCP 请求以及 [`server/info` 和 `tools/schema` 两个客户端便利方法](protocol.md#客户端便利方法)。`call` 和 `request` 默认执行一次并回收连接及进程。加 `--session <id>` 可复用指定会话的下游连接。
 
 ## 临时传递环境变量
 

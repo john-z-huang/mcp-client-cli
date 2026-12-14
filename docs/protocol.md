@@ -11,7 +11,11 @@
 
 ## 版本协商与分页
 
-默认 `mode` 为 `auto`。对需要旧版握手的服务可以设置 `legacy`。`server info` 展示实际协商的版本和服务端声明。`tools/list`、`resources/list`、`resources/templates/list` 和 `prompts/list` 接受 `cursor` 并保留 `nextCursor`，`tools/schema` 会翻页寻找指定工具。
+默认 `mode` 为 `auto`。对需要旧版握手的服务可以设置 `legacy`。`server info` 展示实际协商的版本和服务端声明。`tools/list`、`resources/list`、`resources/templates/list` 和 `prompts/list` 接受 `cursor` 并保留 `nextCursor`。协议实现包 `mcp-client-protocol-impl` 每次只请求一页，直接提供协商属性、标准请求以及 Skills 和 Tasks 扩展。
+
+## 客户端便利方法
+
+CLI 和 `mcp-client-protocol-wrap` 提供两个本地方法。`server/info` 读取已协商的服务信息，`tools/schema` 逐页调用 `tools/list` 查找指定工具。客户端不会将这两个方法名发给服务。包装层还会在调用未知工具前查找其定义，并在收到工具列表变化通知时清空当前连接的工具名称缓存。
 
 ## Skills 扩展
 

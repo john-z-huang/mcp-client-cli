@@ -1,6 +1,6 @@
 # MCP Client CLI
 
-在终端中使用 `mcp-client-cli` 命令，或在 Python 程序中导入 `mcp_client_core`，即可调用本地 MCP（Model Context Protocol）服务。安装 CLI 后仍可使用原有的 `mcp_client_cli` 和 `mcp_client` 导入方式。命令行工具和异步 Python API 都通过标准输入和输出（STDIO）与服务通信。客户端支持 macOS 和 Linux，要求 Python 3.11 或更高版本。
+在终端中使用 `mcp-client-cli` 命令，或在 Python 程序中导入 `mcp_client_protocol_wrap`，即可调用本地 MCP（Model Context Protocol）服务。安装 CLI 后仍可使用原有的 `mcp_client_cli` 和 `mcp_client` 导入方式。命令行工具和异步 Python API 都通过标准输入和输出（STDIO）与服务通信。客户端支持 macOS 和 Linux，要求 Python 3.11 或更高版本。
 
 ## 项目目标
 
@@ -17,7 +17,7 @@
 
 ## 文档
 
-按[安装指南](docs/installation.md)安装 [CLI](packages/mcp-client-cli/README.md) 即可使用全部功能。它会自动安装[客户端核心包](packages/mcp-client-core/README.md)及其私有依赖 [`mcp-servers-config`](packages/mcp-servers-config/README.md)。
+按[安装指南](docs/installation.md)安装 [CLI](packages/mcp-client-cli/README.md) 即可使用全部功能。CLI 直接依赖[协议实现包](packages/mcp-client-protocol-impl/README.md)和[客户端包装层](packages/mcp-client-protocol-wrap/README.md)。包装包通过私有依赖 [`mcp-servers-config`](packages/mcp-servers-config/README.md) 管理注册表。只需标准请求和 Skills、Tasks 扩展时，可以单独使用协议实现包。
 
 | 想做什么 | 指南 |
 | --- | --- |
