@@ -154,6 +154,74 @@ class MCPClientCLITests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(reply[0]["error"]["code"], code)
         self.assertFalse(self.marker.exists())
 
+    async def test_skill_requests_in_session_and_batch(self):
+        caps = {
+            "resources": {},
+            "extensions": {"io.modelcontextprotocol/skills": {"directoryRead": True}},
+        }
+        root = "skill://review"
+        entry = {
+            "uri": root + "/SKILL.md",
+            "frontmatter": {"name": "review", "description": "Review code"},
+            "resources": "dynamic",
+        }
+
+        def register(name, *results):
+            replies = [
+                {
+                    "result": {
+                        "resultType": "complete",
+                        "ttlMs": 10,
+                        "cacheScope": "public",
+                        **result,
+                    }
+                }
+                for result in results
+            ]
+            self.registry.add(
+                name,
+                ServerConfig(
+                    command=sys.executable,
+                    args=[
+                        "-B",
+                        str(FIXTURE.with_name("skills_stdio.py")),
+                        json.dumps(caps),
+                        json.dumps(replies),
+                    ],
+                    cwd=self.root,
+                ),
+            )
+
+        register("browse", {"skill": entry}, {"resources": []})
+        token = (await self.cli("session", "open", "browse"))[0]["result"]["session_id"]
+        try:
+            for method, uri, key, expected in (
+                ("skills/get", entry["uri"], "skill", entry),
+                ("resources/directory/read", root, "resources", []),
+            ):
+                reply = await self.cli(
+                    "request",
+                    "browse",
+                    method,
+                    "--session",
+                    token,
+                    "--json",
+                    json.dumps({"uri": uri}),
+                )
+                self.assertEqual(reply[0]["result"][key], expected)
+        finally:
+            await self.cli("session", "close", token)
+
+        register("pages", {"skills": [], "nextCursor": ""}, {"skills": [entry]})
+        steps = [
+            {"method": "skills/list"},
+            {"method": "skills/list", "bind": {"cursor": {"path": [0, "nextCursor"]}}},
+        ]
+        batch = (await self.cli("batch", "pages", "--json", json.dumps(steps)))[0]
+        self.assertEqual(batch["items"][1]["result"]["skills"], [entry])
+        last = json.loads((self.root / "requests.jsonl").read_text().splitlines()[-1])
+        self.assertEqual(last["params"]["cursor"], "")
+
     async def test_cli_batch_binds_session_token_and_pagination_cursor(self):
         steps = [
             {"tool": "initial_instructions"},
