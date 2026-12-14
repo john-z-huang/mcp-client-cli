@@ -1,6 +1,6 @@
 [project]
 name = "mcp-servers-config"
-version = "0.2.0"
+version = "0.3.0"
 description = "Internal mcp-servers.json support for MCP Client CLI"
 readme = "README.md"
 requires-python = ">=3.11"
