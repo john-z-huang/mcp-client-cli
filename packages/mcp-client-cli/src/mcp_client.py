@@ -8,4 +8,5 @@ from mcp_client_cli import (
     execute as execute,
     execute_batch as execute_batch,
     open_session as open_session,
+    resolve_skill_uri as resolve_skill_uri,
 )

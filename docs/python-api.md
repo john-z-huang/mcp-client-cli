@@ -17,6 +17,44 @@ async def discover():
         return info, page
 ```
 
+## 查询 Skill 和显式翻页
+
+`execute`、`Session.request` 和批处理共用[三个扩展方法](protocol.md#skills-扩展)。以下函数只在调用方请求下一页时继续，保留每一页的缓存字段和元数据。空列表也可能带有下一页游标。
+
+```python
+async def pages(session, method, **params):
+    while True:
+        page = await session.request(method, params)
+        yield page
+        if page.get("nextCursor") is None:
+            break
+        params["cursor"] = page["nextCursor"]
+
+
+async def browse():
+    async with open_session(Registry(), "dev-agent-toolkit-tools") as session:
+        async for page in pages(session, "skills/list"):
+            print(page["skills"])
+        async for page in pages(
+            session, "resources/directory/read", uri="skill://dev-agent-toolkit"
+        ):
+            print(page["resources"])
+```
+
+也可以按 URI 查询未列出的 Skill。`resolve_skill_uri` 从该入口所在的根目录解析相对引用，支持 `skill://` 和其他资源 URI。下面仅演示传输，使用文件前还需由宿主核验内容并取得适用授权。
+
+```python
+from mcp_client_core import resolve_skill_uri
+
+
+async def read_hook():
+    async with open_session(Registry(), "dev-agent-toolkit-tools") as session:
+        entry = "skill://dev-agent-toolkit/SKILL.md"
+        result = await session.request("skills/get", {"uri": entry})
+        uri = resolve_skill_uri(result["skill"]["uri"], "hooks/index.md")
+        return await session.request("resources/read", {"uri": uri})
+```
+
 ## 主要接口
 
 | 接口 | 用途 |

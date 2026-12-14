@@ -355,7 +355,7 @@ wheels = [
 
 [[package]]
 name = "mcp-client-cli"
-version = "0.2.1"
+version = "0.3.0"
 source = { editable = "packages/mcp-client-cli" }
 dependencies = [
     { name = "mcp-client-core" },
@@ -366,7 +366,7 @@ requires-dist = [{ name = "mcp-client-core", editable = "packages/mcp-client-cor
 
 [[package]]
 name = "mcp-client-core"
-version = "0.2.1"
+version = "0.3.0"
 source = { editable = "packages/mcp-client-core" }
 dependencies = [
     { name = "anyio" },
@@ -389,7 +389,7 @@ requires-dist = [
 
 [[package]]
 name = "mcp-servers-config"
-version = "0.2.0"
+version = "0.3.0"
 source = { editable = "packages/mcp-servers-config" }
 dependencies = [
     { name = "pydantic" },

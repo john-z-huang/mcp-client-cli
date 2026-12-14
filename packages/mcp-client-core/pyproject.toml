@@ -1,6 +1,6 @@
 [project]
 name = "mcp-client-core"
-version = "0.2.1"
+version = "0.3.0"
 description = "STDIO MCP client, command execution and asynchronous Python API"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -8,7 +8,7 @@ dependencies = [
     "anyio>=4,<5",
     "jsonschema>=4.18,<5",
     "mcp>=2.3,<3",
-    "mcp-servers-config==0.2.0",
+    "mcp-servers-config==0.3.0",
     "pydantic>=2,<3",
     "referencing>=0.28,<1",
 ]
