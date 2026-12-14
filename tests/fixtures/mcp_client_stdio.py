@@ -36,7 +36,6 @@ def main():
     parser.add_argument("--hang-start", action="store_true")
     parser.add_argument("--legacy-only", action="store_true")
     parser.add_argument("--flavor", default="original")
-    parser.add_argument("--env-name", action="append", default=[])
     options = parser.parse_args()
     if options.marker:
         with options.marker.open("a") as stream:
@@ -106,13 +105,6 @@ def main():
                         "activate_project",
                     )
                 ]
-                if options.env_name:
-                    tools.append(
-                        {
-                            **tool("get_mcp_environment"),
-                            "annotations": {"readOnlyHint": True},
-                        }
-                    )
                 reply = {"tools": tools}
             else:
                 send(
@@ -135,10 +127,7 @@ def main():
                     }
                 )
                 continue
-            if name == "get_mcp_environment":
-                reply = result(options.env_name)
-                reply["structuredContent"] = {"names": options.env_name}
-            elif name == "slow":
+            if name == "slow":
                 token = params.get("_meta", {}).get("progressToken")
                 if token is not None:
                     send(
@@ -162,6 +151,8 @@ def main():
                         "flavor": options.flavor,
                         "project": project,
                         "environment": os.environ.get("MCP_CLIENT_SESSION_FIXTURE"),
+                        "has_key": "OPENAI_API_KEY" in os.environ,
+                        "has_url": "OPENAI_BASE_URL" in os.environ,
                     }
                 )
             elif name == "initial_instructions":

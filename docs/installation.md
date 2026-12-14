@@ -31,10 +31,12 @@ MCP Client CLI 支持 macOS 和 Linux，要求 Python 3.11 或更高版本。以
 
 ## 迁移与 Python 导入
 
-uv 将发行包名规范化为 `mcp-client-cli`。从旧版迁移时，请重新安装并将脚本中的命令名和 Python 包名改为 `mcp_client_cli`。已有的服务注册表可继续使用。
+uv 将发行包名规范化为 `mcp-client-cli`。从旧版迁移时，请重新安装并将脚本中的命令名和 Python 包名改为 `mcp_client_cli`。
+
+默认配置目录已从 `~/.config/dev-agent-toolkit/` 改为 `~/.config/mcp-client-cli/`。如果已有注册表仍在旧目录，请先关闭旧会话，再将 `mcp-servers.json` 和已有的 `mcp-servers.json.lock` 移到新目录，保留原文件权限。目标已有注册表时，请先核对两份配置，避免覆盖。设置了 `XDG_CONFIG_HOME` 时，两个目录都位于该路径下。通过 `--registry` 指定的文件不受影响。
 
 使用 [Python API](python-api.md) 时，在调用方的 Python 环境中安装本项目，然后导入 `mcp_client_cli`。原有的 `mcp_client` 导入路径仍可使用。
 
-安装完成后，先[注册本地服务](servers.md)，再[调用工具](cli.md)。
+安装完成后，可[直接运行本地服务](servers.md#直接运行本地服务)或使用已有注册项[调用工具](cli.md)。
 
 [返回文档目录](../README.md#文档)

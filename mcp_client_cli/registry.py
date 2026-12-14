@@ -1,4 +1,4 @@
-"""Persistent configuration for explicitly trusted local MCP servers."""
+"""Resolve local executables and manage saved MCP server configurations."""
 
 from __future__ import annotations
 
@@ -7,15 +7,17 @@ import fcntl
 import json
 import os
 import re
+import shutil
 import tempfile
 from pathlib import Path
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 from uuid import uuid4
 
 from pydantic import (
     BaseModel,
     ConfigDict,
     Field,
+    TypeAdapter,
     ValidationError,
     field_validator,
     model_validator,
@@ -47,6 +49,22 @@ class ClientError(Exception):
         return error
 
 
+ProtocolMode = Literal["auto", "legacy"]
+_EnvironmentNames = list[Annotated[str, Field(pattern=r"^[A-Za-z_][A-Za-z0-9_]*$")]]
+_ENVIRONMENT_NAMES = TypeAdapter(_EnvironmentNames)
+
+
+def validate_pass_env(names: list[str] | None) -> list[str]:
+    if names is None:
+        return []
+    try:
+        return _ENVIRONMENT_NAMES.validate_python(names)
+    except ValidationError:
+        raise ClientError(
+            "invalid_arguments", "Expected environment variable names without values"
+        ) from None
+
+
 class ServerConfig(BaseModel):
     """Configuration for an explicitly trusted local executable."""
 
@@ -55,8 +73,10 @@ class ServerConfig(BaseModel):
     transport: Literal["stdio"] = "stdio"
     command: str
     args: list[str] = Field(default_factory=list)
+    no_default_pass_env: bool = Field(default=False, strict=True)
+    pass_env: _EnvironmentNames = Field(default_factory=list)
     cwd: Path | None = None
-    mode: Literal["auto", "legacy"] = "auto"
+    mode: ProtocolMode = "auto"
     startup_timeout: float = Field(default=15, gt=0)
     request_timeout: float = Field(default=120, gt=0)
     idle_timeout: float = Field(default=60, gt=0)
@@ -111,12 +131,13 @@ class _RegistryData(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     version: Literal[1] = 1
+    default_pass_env: _EnvironmentNames = Field(default_factory=list)
     servers: dict[str, RegisteredServer] = Field(default_factory=dict)
 
 
 def default_registry_path() -> Path:
     root = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
-    return root / "dev-agent-toolkit" / "mcp-servers.json"
+    return root / "mcp-client-cli" / "mcp-servers.json"
 
 
 def _check_name(name: str) -> None:
@@ -149,6 +170,49 @@ class Registry:
             return self._read().servers[name]
         except KeyError:
             raise ClientError("server_not_found", "Server is not registered") from None
+
+    def resolve(
+        self,
+        server: str,
+        *,
+        server_args: builtins.list[str] | None = None,
+        mode: ProtocolMode | None = None,
+    ) -> RegisteredServer | ServerConfig:
+        """Apply the registry's environment defaults to a launch snapshot."""
+        if not server or "\0" in server:
+            raise ClientError("invalid_server", "Invalid server name or path")
+        data = self._read()
+        if "/" not in server:
+            registered = data.servers.get(server)
+            if registered is not None:
+                if server_args is not None or mode is not None:
+                    raise ClientError(
+                        "invalid_arguments",
+                        "Use an executable path to override a registered name",
+                    )
+                if not registered.config.no_default_pass_env:
+                    registered.config.pass_env = (
+                        data.default_pass_env + registered.config.pass_env
+                    )
+                return registered
+
+        command = shutil.which(os.path.expanduser(server))
+        if command is None:
+            raise ClientError(
+                "server_not_found", "No registered server or local executable found"
+            )
+        try:
+            # Preserve the executable symlink, e.g. a virtual environment's Python.
+            return ServerConfig(
+                command=str(Path(command).absolute()),
+                args=server_args if server_args is not None else [],
+                mode=mode if mode is not None else "auto",
+                pass_env=data.default_pass_env,
+            )
+        except ValidationError:
+            raise ClientError(
+                "invalid_arguments", "Invalid server launch options"
+            ) from None
 
     def add(self, name: str, config: ServerConfig) -> RegisteredServer:
         return self._mutate("add", name, config)
@@ -196,12 +260,15 @@ class Registry:
             ) from None
 
     def _replace(self, data: _RegistryData) -> None:
+        # Keep the file format version and server map even for an empty registry.
+        fields = data.model_dump(mode="json", exclude_defaults=True)
+        fields.setdefault("servers", {})
+        payload = json.dumps(
+            {"version": data.version, **fields}, indent=2, ensure_ascii=False
+        )
         with tempfile.NamedTemporaryFile(dir=self.path.parent, delete=False) as stream:
             temporary = Path(stream.name)
             try:
-                payload = json.dumps(
-                    data.model_dump(mode="json"), indent=2, ensure_ascii=False
-                )
                 stream.write((payload + "\n").encode())
                 stream.flush()
                 os.fsync(stream.fileno())

@@ -18,7 +18,14 @@ from typing import Any
 from uuid import uuid4
 
 from .api import EventHandler, Session, open_session
-from .registry import ClientError, Registry
+from .registry import (
+    ClientError,
+    ProtocolMode,
+    RegisteredServer,
+    Registry,
+    ServerConfig,
+    validate_pass_env,
+)
 
 _IPC_LIMIT = 16 * 1024 * 1024
 _STARTUP_SECONDS = 10.0
@@ -136,9 +143,21 @@ async def worker_request(
     )
 
 
-async def open_worker(registry: Registry, server: str) -> dict[str, Any]:
+async def open_worker(
+    registry: Registry,
+    server: str,
+    *,
+    server_args: list[str] | None = None,
+    mode: ProtocolMode | None = None,
+    pass_env: list[str] | None = None,
+) -> dict[str, Any]:
     """Start a worker and return its status after its IPC socket is ready."""
-    snapshot = registry.get(server)
+    snapshot = registry.resolve(server, server_args=server_args, mode=mode)
+    if isinstance(snapshot, RegisteredServer):
+        target = ("registered", snapshot.identity)
+    else:
+        # Pin the resolved command before the worker starts, without registering it.
+        target = ("direct", snapshot.model_dump_json(exclude_defaults=True))
     session_id = uuid4().hex
     directory = _session_directory(session_id, create=True)
     process: subprocess.Popen[bytes] | None = None
@@ -153,7 +172,8 @@ async def open_worker(registry: Registry, server: str) -> dict[str, Any]:
                 session_id,
                 os.fspath(registry.path),
                 server,
-                snapshot.identity,
+                *target,
+                *validate_pass_env(pass_env),
             ],
             stdin=subprocess.DEVNULL,
             stdout=subprocess.DEVNULL,
@@ -381,16 +401,29 @@ class _Worker:
             await _close_writer(writer)
 
 
-async def _serve(session_id: str, path: Path, server: str, identity: str) -> None:
+async def _serve(
+    session_id: str,
+    path: Path,
+    server: str,
+    kind: str,
+    target: str,
+    pass_env: list[str],
+) -> None:
     directory = _session_directory(session_id)
     socket = directory / "control.sock"
     try:
         registry = Registry(path)
-        snapshot = registry.get(server)
-        if snapshot.identity != identity:
-            raise ClientError(
-                "server_removed", "Server registration changed during startup"
-            )
+        if kind == "direct":
+            snapshot = ServerConfig.model_validate_json(target)
+        else:
+            snapshot = registry.resolve(server)
+            if (
+                not isinstance(snapshot, RegisteredServer)
+                or snapshot.identity != target
+            ):
+                raise ClientError(
+                    "server_removed", "Server registration changed during startup"
+                )
         worker = _Worker(session_id, server, registry.path)
         loop = asyncio.get_running_loop()
         for signum in (signal.SIGTERM, signal.SIGINT):
@@ -400,6 +433,7 @@ async def _serve(session_id: str, path: Path, server: str, identity: str) -> Non
             async with open_session(
                 registry,
                 server,
+                pass_env=pass_env,
                 on_event=worker.emit,
                 on_input=worker.input,
                 snapshot=snapshot,
@@ -447,5 +481,7 @@ async def _serve(session_id: str, path: Path, server: str, identity: str) -> Non
 
 
 if __name__ == "__main__":
-    worker_id, registry_path, worker_server, server_identity = sys.argv[1:]
-    asyncio.run(_serve(worker_id, Path(registry_path), worker_server, server_identity))
+    worker_id, registry_path, worker_server, kind, target, *names = sys.argv[1:]
+    asyncio.run(
+        _serve(worker_id, Path(registry_path), worker_server, kind, target, names)
+    )

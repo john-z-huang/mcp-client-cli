@@ -1,27 +1,35 @@
 # 命令行用法
 
-以下示例使用[服务配置](servers.md)中登记的服务 ID。将示例中的服务名、工具名和路径替换为本地实际值。
+`server info`、`request`、`call`、`batch` 和 `session open` 的 `<server>` 可以是已登记的服务 ID、`PATH` 中的命令名或可执行文件路径。详见[查找顺序和启动参数](servers.md#直接运行本地服务)。
 
 ## 调用工具和发送请求
 
-`call <server> <tool>` 直接调用已登记服务的工具。省略参数时使用空对象。重复传入 `--arg NAME VALUE` 可设置字符串参数，有数字、布尔值或嵌套对象时，用 `--json`、`--stdin` 或 `--file` 直接传入工具参数对象。
+`call <server> <tool>` 调用服务的工具。省略参数时使用空对象。重复传入 `--arg NAME VALUE` 可设置字符串参数，有数字、布尔值或嵌套对象时，用 `--json`、`--stdin` 或 `--file` 直接传入工具参数对象。直接启动程序时，`--server-args` 单独传给进程。
 
 ```bash
 /bin/bash -c 'exec mcp_client_cli call serena get_current_config'
 /bin/bash -c 'exec mcp_client_cli call serena get_symbols_overview --arg relative_path "$1"' _ 'src/app.py'
 ```
 
-在仓库根目录，可通过 Toolkit 从暂存区起草提交信息。服务 ID 使用本地登记的名称。
+`request <server> <method>` 适用于直接发出 MCP 方法请求。`call` 和 `request` 默认执行一次并回收连接及进程。加 `--session <id>` 可复用指定会话的下游连接。
+
+## 临时传递环境变量
+
+`server info`、`request`、`call`、`batch` 和 `session open` 支持重复指定 `--pass-env NAME`。客户端会将这些名称与[注册表的全局 `default_pass_env` 和服务的 `pass_env`](servers.md#启动时传递环境变量) 合并。若服务设置了 `no_default_pass_env: true`，则跳过全局列表。命令行指定的名称仅对本次启动生效。请先在调用环境中设置变量，命令行只填写变量名。
+
+例如，在仓库根目录通过 Toolkit 从暂存区起草提交信息时，可以临时传递 OpenAI 凭据和端点。
 
 ```bash
-/bin/bash -c 'exec mcp_client_cli call dev-agent-toolkit-tools generate_git_commit_message --arg repo_path "$PWD"'
+/bin/bash -c 'exec mcp_client_cli call dev-agent-toolkit-tools generate_git_commit_message --pass-env OPENAI_API_KEY --pass-env OPENAI_BASE_URL --arg repo_path "$PWD"'
 ```
 
-`request <server> <method>` 适用于直接发出 MCP 方法请求。`call` 和 `request` 默认执行一次并回收连接及进程。加 `--session <id>` 可复用指定会话的下游连接。
+持久会话使用执行 `session open` 时的环境。复用会话时，`--session` 与 `--pass-env` 互斥。变量发生变化后，请重新打开会话。
 
 ## 复用会话和分页
 
-`session open <server>` 返回 `session_id`，首次请求时启动 Server。使用 `call` 或 `request` 加 `--session <id>` 发起后续请求，也可以用 `session request <id> <method>`。`--session` 要求与创建会话时使用同一注册表和服务 ID。会话关闭或过期时，请求会返回会话错误。
+`session open <server>` 返回 `session_id`，首次请求时启动 Server。用 `call` 或 `request` 加 `--session <id>` 时，须使用与打开会话时相同的注册表路径和 `<server>` 参数。也可以用 `session request <id> <method>` 直接向会话发送请求。
+
+直接启动的会话在打开时确定程序路径和启动参数，后续注册同名服务不会改变该会话。请在 `session open` 时指定 `--server-args` 和 `--mode`，复用会话时不能更改这些选项。会话关闭或过期时，请求会返回会话错误。
 
 使用 `session status <id>` 查看状态与待答输入，`session cancel <id>` 取消正在执行的请求，`session close <id>` 停止会话并回收进程。每个显式会话拥有独立的临时 Worker 与用户私有 Unix socket。请求进程断连时取消当前工作，空闲到期、总寿命到期或主动关闭时回收 Worker 及 Server。进程树回收覆盖 Server 和留在受管进程组的后代。
 

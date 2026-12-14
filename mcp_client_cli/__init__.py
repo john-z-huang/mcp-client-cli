@@ -1,4 +1,4 @@
-"""Standalone client for explicitly configured local MCP servers."""
+"""Standalone client for registered servers and local MCP executables."""
 
 from .api import Session, execute, execute_batch, open_session
 from .registry import ClientError, Registry, ServerConfig
