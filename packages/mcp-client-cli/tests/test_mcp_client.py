@@ -17,6 +17,7 @@ from mcp_client_cli import (
     execute_batch,
     open_session,
 )
+from mcp_client_cli.registry_file import edit_registry
 
 FIXTURE = Path(__file__).resolve().parent / "fixtures" / "mcp_client_stdio.py"
 
@@ -59,59 +60,6 @@ class StandaloneMCPClientTests(unittest.IsolatedAsyncioTestCase):
                 await process.wait()
         self.assertEqual(process.returncode, expected, (stdout, stderr))
         return [json.loads(line) for line in stdout.splitlines()]
-
-    def test_registry_uses_project_directory_and_respects_overrides(self):
-        relative = Path("mcp-client-cli/mcp-servers.json")
-        with patch.dict(os.environ, HOME=str(self.root), XDG_CONFIG_HOME=""):
-            Registry().add("local", self.config)
-            self.assertEqual(
-                Registry(self.root / ".config" / relative).list(), ["local"]
-            )
-            os.environ["XDG_CONFIG_HOME"] = str(self.root / "xdg")
-            self.assertEqual(Registry().path, self.root / "xdg" / relative)
-            self.assertEqual(Registry(self.registry.path).list(), ["fixture"])
-
-    def test_registry_omits_defaults_on_add_update_and_remove(self):
-        registry = Registry(self.root / "compact.json")
-        minimal = {"command": sys.executable}
-        defaults = ServerConfig(command=sys.executable, mode="auto", args=[], cwd=None)
-        added = registry.add("local", defaults)
-        saved = json.loads(registry.path.read_text())
-        self.assertEqual(saved["servers"]["local"]["config"], minimal)
-        self.assertNotIn("default_pass_env", saved)
-
-        custom = ServerConfig(
-            command=sys.executable, mode="legacy", no_default_pass_env=True
-        )
-        registry.update("local", custom)
-        expected = {
-            "identity": added.identity,
-            "config": {**minimal, "mode": "legacy", "no_default_pass_env": True},
-        }
-        self.assertEqual(
-            json.loads(registry.path.read_text())["servers"]["local"], expected
-        )
-        self.assertEqual(registry.get("local").config, custom)
-
-        # Removing another server also compacts untouched entries from older files.
-        registry.add("temporary", defaults)
-        saved = json.loads(registry.path.read_text())
-        saved["servers"]["local"]["config"] = custom.model_dump(mode="json")
-        saved["default_pass_env"] = ["HTTP_PROXY"]
-        registry.path.write_text(json.dumps(saved))
-        registry.remove("temporary")
-        self.assertEqual(
-            json.loads(registry.path.read_text())["servers"], {"local": expected}
-        )
-        registry.remove("local")
-        self.assertEqual(
-            json.loads(registry.path.read_text()),
-            {
-                "version": 1,
-                "default_pass_env": ["HTTP_PROXY"],
-                "servers": {},
-            },
-        )
 
     async def test_server_info_does_not_discover_or_call_tools(self):
         with (
@@ -555,9 +503,8 @@ class StandaloneMCPClientTests(unittest.IsolatedAsyncioTestCase):
     async def test_cli_forwards_named_environment_to_calls_and_sessions(self):
         variable = "MCP_CLIENT_SESSION_FIXTURE"
         options = ("--pass-env", "OPENAI_API_KEY", "--pass-env", "OPENAI_BASE_URL")
-        data = json.loads(self.registry.path.read_text())
-        data["default_pass_env"] = [variable]
-        self.registry.path.write_text(json.dumps(data))
+        with edit_registry(self.registry.path) as data:
+            data.default_pass_env = [variable]
         self.registry.update(
             "fixture", self.config.model_copy(update={"pass_env": ["OPENAI_BASE_URL"]})
         )
@@ -609,9 +556,8 @@ class StandaloneMCPClientTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_registered_server_can_skip_default_environment(self):
         variable = "MCP_CLIENT_SESSION_FIXTURE"
-        data = json.loads(self.registry.path.read_text())
-        data["default_pass_env"] = [variable, "OPENAI_BASE_URL"]
-        self.registry.path.write_text(json.dumps(data))
+        with edit_registry(self.registry.path) as data:
+            data.default_pass_env = [variable, "OPENAI_BASE_URL"]
         config = self.config.model_dump(mode="json")
         config.update(no_default_pass_env=True, pass_env=["OPENAI_BASE_URL"])
         await self.cli("registry", "add", "isolated", "--json", json.dumps(config))

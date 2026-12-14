@@ -10,10 +10,11 @@ import sys
 from pathlib import Path
 from typing import Any, Never
 
-from pydantic import TypeAdapter, ValidationError
+from pydantic import TypeAdapter
 
 from .api import EventHandler, execute, execute_batch, request_outcome
-from .registry import ClientError, Registry, ServerConfig
+from .registry import ClientError, Registry
+from .registry_file import parse_server_config
 
 _SERVER_ARGS = TypeAdapter(list[str])
 
@@ -162,20 +163,7 @@ def _registry_command(args: argparse.Namespace, registry: Registry) -> dict[str,
     if args.action == "get":
         config = registry.get(args.server).config
         return {"server": args.server, "config": config.model_dump(mode="json")}
-    try:
-        config = ServerConfig.model_validate(_read_json(args))
-    except ValidationError as error:
-        fields = sorted(
-            {
-                str(item["loc"][0])
-                for item in error.errors()
-                if item["loc"] and item["loc"][0] in ServerConfig.model_fields
-            }
-        )
-        detail = f" ({', '.join(fields)})" if fields else ""
-        raise ClientError(
-            "invalid_config", f"Invalid server configuration{detail}"
-        ) from None
+    config = parse_server_config(_read_json(args))
     if args.action == "add":
         registry.add(args.server, config)
     else:

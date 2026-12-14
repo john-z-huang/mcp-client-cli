@@ -44,9 +44,15 @@ class UvToolInstallTests(unittest.TestCase):
                 "TOOL_BIN": str(bin_dir),
                 "CALL_LOG": str(log),
             }
-            source = str(ROOT)
+            source = str(ROOT / "packages" / "mcp-client-cli")
             install = ["tool", "install", "--managed-python"]
-            package = ["--reinstall-package", "mcp-client-cli", source]
+            package = [
+                "--reinstall-package",
+                "mcp-client-cli",
+                "--reinstall-package",
+                "mcp-servers-config",
+                source,
+            ]
             verify = ["tool", "dir", "--bin", cli.name, "--help"]
             for options, install_status, status, expected in (
                 (["--help"], 0, 0, []),
@@ -71,6 +77,7 @@ class UvToolInstallTests(unittest.TestCase):
                     )
                     if options == ["--dry-run"]:
                         self.assertIn(source, result.stdout)
+                        self.assertIn("mcp-servers-config", result.stdout)
                         self.assertIn("uv tool install", result.stdout)
                         self.assertIn(cli.name, result.stdout)
                     if expected and status == 0:

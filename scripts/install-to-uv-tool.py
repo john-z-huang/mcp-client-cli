@@ -14,8 +14,9 @@ import subprocess
 import sys
 from pathlib import Path
 
-SOURCE = Path(__file__).resolve().parents[1]
 PACKAGE = "mcp-client-cli"
+CONFIG_PACKAGE = "mcp-servers-config"
+SOURCE = Path(__file__).resolve().parents[1] / "packages" / PACKAGE
 EXECUTABLE = "mcp_client_cli"
 
 
@@ -36,6 +37,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.dry_run:
         action = "强制重新安装" if args.force else "安装"
         print(f"将通过 uv tool install 从 {SOURCE} {action} {PACKAGE}")
+        print(f"将同步更新工作区依赖 {CONFIG_PACKAGE}")
         print(f"将通过 uv tool dir --bin 定位并执行 {EXECUTABLE} --help")
         return 0
 
@@ -47,7 +49,9 @@ def main(argv: list[str] | None = None) -> int:
     if args.force:
         install.append("--force")
     try:
-        _run([*install, "--reinstall-package", PACKAGE, str(SOURCE)], timeout=300)
+        for package in (PACKAGE, CONFIG_PACKAGE):
+            install.extend(["--reinstall-package", package])
+        _run([*install, str(SOURCE)], timeout=300)
     except (OSError, subprocess.SubprocessError):
         print("MCP Client 安装未完成，请检查 uv tool 安装状态后重试。", file=sys.stderr)
         return 1
