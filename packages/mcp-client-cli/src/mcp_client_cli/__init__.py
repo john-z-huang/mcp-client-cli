@@ -1,7 +1,14 @@
-"""Standalone client for registered servers and local MCP executables."""
+"""Keep the original Python API available alongside the command-line entry point."""
 
-from .api import Session, execute, execute_batch, open_session
-from .registry import ClientError, Registry, ServerConfig
+from mcp_client_core import (
+    ClientError,
+    Registry,
+    ServerConfig,
+    Session,
+    execute,
+    execute_batch,
+    open_session,
+)
 
 __all__ = [
     "ClientError",

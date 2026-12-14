@@ -10,6 +10,7 @@ resolution-markers = [
 [manifest]
 members = [
     "mcp-client-cli",
+    "mcp-client-core",
     "mcp-servers-config",
 ]
 
@@ -339,6 +340,17 @@ wheels = [
 name = "mcp-client-cli"
 version = "0.2.1"
 source = { editable = "packages/mcp-client-cli" }
+dependencies = [
+    { name = "mcp-client-core" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "mcp-client-core", editable = "packages/mcp-client-core" }]
+
+[[package]]
+name = "mcp-client-core"
+version = "0.2.1"
+source = { editable = "packages/mcp-client-core" }
 dependencies = [
     { name = "anyio" },
     { name = "jsonschema" },

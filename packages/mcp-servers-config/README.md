@@ -1,12 +1,12 @@
 # mcp-servers-config 私有模块
 
-**仅供 MCP Client CLI 内部使用，请勿单独安装、发布或在其他项目中直接引用。** 应用程序请使用 `mcp_client_cli` 导出的 `Registry` 和 `ServerConfig`。
+**仅供 MCP 客户端内部使用，请勿单独安装、发布或在其他项目中直接引用。** 应用程序请使用 `mcp_client_core` 导出的 `Registry` 和 `ServerConfig`。
 
-本模块是 uv 工作区成员，有独立的依赖声明和构建产物。CLI 通过工作区依赖引用它。模块只依赖 Pydantic 和 Python 标准库，可以脱离 CLI 运行专项测试。
+本模块是 uv 工作区成员，有独立的依赖声明和构建产物。`mcp-client-core` 通过工作区依赖引用它。模块只依赖 Pydantic 和 Python 标准库，可以独立运行专项测试。
 
 ## 开发和测试
 
-注册表格式、默认值和读写逻辑集中在 [registry_file.py](src/mcp_servers_config/registry_file.py)。[模块入口](src/mcp_servers_config/__init__.py) 导出供 CLI 使用的接口。从仓库根目录运行隔离测试。
+注册表格式、默认值和读写逻辑集中在 [registry_file.py](src/mcp_servers_config/registry_file.py)。[模块入口](src/mcp_servers_config/__init__.py) 导出供核心包使用的接口。从仓库根目录运行隔离测试。
 
 ```bash
 /bin/bash -c 'exec uv run --locked --isolated --package mcp-servers-config -- python -m unittest discover -s packages/mcp-servers-config/tests -v'
