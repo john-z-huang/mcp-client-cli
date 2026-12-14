@@ -1,6 +1,6 @@
 # MCP Client CLI
 
-`mcp_client_cli` 提供本地 STDIO MCP 服务的命令行工具和异步 Python API。支持 macOS 和 Linux，需要 Python 3.11 或更高版本。客户端内置 `mcp-servers.json` 的读写和校验功能。
+`mcp_client_cli` 提供本地 STDIO MCP 服务的命令行工具和异步 Python API。支持 macOS 和 Linux，需要 Python 3.11 或更高版本。客户端通过工作区私有依赖 `mcp-servers-config` 读写和校验 `mcp-servers.json`。请按仓库安装指南安装 CLI，无需单独安装配置模块。
 
 在仓库根目录可直接运行工作区中的客户端。
 

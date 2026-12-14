@@ -10,6 +10,7 @@ resolution-markers = [
 [manifest]
 members = [
     "mcp-client-cli",
+    "mcp-servers-config",
 ]
 
 [manifest.dependency-groups]
@@ -342,6 +343,7 @@ dependencies = [
     { name = "anyio" },
     { name = "jsonschema" },
     { name = "mcp" },
+    { name = "mcp-servers-config" },
     { name = "pydantic" },
     { name = "referencing" },
 ]
@@ -351,9 +353,21 @@ requires-dist = [
     { name = "anyio", specifier = ">=4,<5" },
     { name = "jsonschema", specifier = ">=4.18,<5" },
     { name = "mcp", specifier = ">=2.3,<3" },
+    { name = "mcp-servers-config", editable = "packages/mcp-servers-config" },
     { name = "pydantic", specifier = ">=2,<3" },
     { name = "referencing", specifier = ">=0.28,<1" },
 ]
+
+[[package]]
+name = "mcp-servers-config"
+version = "0.2.0"
+source = { editable = "packages/mcp-servers-config" }
+dependencies = [
+    { name = "pydantic" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "pydantic", specifier = ">=2,<3" }]
 
 [[package]]
 name = "mcp-types"

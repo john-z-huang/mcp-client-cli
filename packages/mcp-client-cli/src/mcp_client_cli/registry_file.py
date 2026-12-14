@@ -7,8 +7,8 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
-from ._servers_config import registry_file as config
-from ._servers_config.registry_file import (
+import mcp_servers_config as config
+from mcp_servers_config import (
     ProtocolMode as ProtocolMode,
     RegisteredServer as RegisteredServer,
     RegistryData,
@@ -16,6 +16,7 @@ from ._servers_config.registry_file import (
     default_registry_path as default_registry_path,
     resolve_registry_path as resolve_registry_path,
 )
+
 from .errors import ClientError
 
 

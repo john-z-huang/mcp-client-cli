@@ -8,6 +8,7 @@ dependencies = [
     "anyio>=4,<5",
     "jsonschema>=4.18,<5",
     "mcp>=2.3,<3",
+    "mcp-servers-config==0.2.0",
     "pydantic>=2,<3",
     "referencing>=0.28,<1",
 ]
@@ -17,6 +18,9 @@ mcp_client_cli = "mcp_client_cli.cli:main"
 
 [project.urls]
 Repository = "https://github.com/john-z-huang/mcp-client-cli"
+
+[tool.uv.sources]
+mcp-servers-config = { workspace = true }
 
 [build-system]
 requires = ["hatchling"]

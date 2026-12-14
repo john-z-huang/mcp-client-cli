@@ -1,0 +1,12 @@
+[project]
+name = "mcp-servers-config"
+version = "0.2.0"
+description = "Internal mcp-servers.json support for MCP Client CLI"
+readme = "README.md"
+requires-python = ">=3.11"
+classifiers = ["Private :: Do Not Upload"]
+dependencies = ["pydantic>=2,<3"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"

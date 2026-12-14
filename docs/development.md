@@ -1,9 +1,11 @@
 # 开发与构建
 
-仓库根目录管理 uv workspace、开发工具和安装脚本。工作区只有一个可安装的包 `mcp-client-cli`。以下命令均在仓库根目录运行。
+仓库根目录管理 uv 工作区、共享锁文件、开发工具和安装脚本。工作区包含两个成员，依赖方向为 `mcp-client-cli` → `mcp-servers-config`。以下命令均在仓库根目录运行。
 
 - [`packages/mcp-client-cli`](../packages/mcp-client-cli/README.md) 提供 CLI 和异步 Python API，保留 `mcp_client` 兼容模块。客户端通过 [Registry](../packages/mcp-client-cli/src/mcp_client_cli/registry.py) 管理服务并选择启动目标。
-- CLI 的私有模块 [`_servers_config`](../packages/mcp-client-cli/src/mcp_client_cli/_servers_config/registry_file.py) 集中维护注册表格式、默认值和读写规则。[`packages/mcp-servers-config`](../packages/mcp-servers-config/README.md) 保存该模块的说明和专项测试。
+- [`packages/mcp-servers-config`](../packages/mcp-servers-config/README.md) 集中维护注册表格式、默认值和读写规则。它是私有依赖，请勿单独安装、发布或用于其他项目。
+
+CLI 的[适配层](../packages/mcp-client-cli/src/mcp_client_cli/registry_file.py) 只引用 [`mcp_servers_config` 导出的接口](../packages/mcp-servers-config/src/mcp_servers_config/__init__.py)，并将配置错误转换成客户端错误。配置模块不依赖 CLI。修改文件格式或校验规则时，从[配置实现](../packages/mcp-servers-config/src/mcp_servers_config/registry_file.py)及其专项测试入手。
 
 ## 测试与静态检查
 
@@ -21,15 +23,15 @@
 
 ```bash
 /bin/bash -c 'exec uv run --locked --package mcp-client-cli -- python -m unittest discover -s packages/mcp-client-cli/tests -v'
-/bin/bash -c 'exec uv run --locked -- python -m unittest discover -s packages/mcp-servers-config/tests -v'
+/bin/bash -c 'exec uv run --locked --isolated --package mcp-servers-config -- python -m unittest discover -s packages/mcp-servers-config/tests -v'
 ```
 
 ## 构建发行包
 
 ```bash
-/bin/bash -c 'exec uv build --managed-python --package mcp-client-cli'
+/bin/bash -c 'exec uv build --managed-python --all-packages'
 ```
 
-uv 将 CLI 的源码包和 wheel 写入 `dist/`。两种产物都包含 `mcp_client_cli._servers_config`，安装时无需访问仓库中的配置源码。要在本地验证构建产物，请参阅[安装本地 wheel](installation.md#安装本地-wheel)。
+uv 将两个成员各自的源码包和 wheel 写入 `dist/`。CLI 的 wheel 只声明对配置模块的依赖。更新配置模块版本时，请同步修改 CLI 的版本约束并刷新 `uv.lock`。分发时请一起提供配套产物，参阅[安装本地 wheel](installation.md#安装本地-wheel)。
 
 [返回文档目录](../README.md#文档)
