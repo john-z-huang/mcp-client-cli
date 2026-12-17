@@ -64,12 +64,13 @@ class Batch:
 @dataclass(frozen=True)
 class OpenSession:
     launch: Launch
+    goals: list[str] | None = None
 
 
 @dataclass(frozen=True)
 class SessionControl:
     session_id: str
-    action: Literal["status", "respond", "cancel", "close"]
+    action: Literal["status", "respond", "cancel", "close", "chain"]
     payload: dict[str, Any] | None = None
 
 
@@ -93,7 +94,10 @@ def _registry_command(registry: Registry, command: RegistryCommand) -> dict[str,
 
 
 async def _request(
-    registry: Registry, command: Request, on_event: EventHandler | None
+    registry: Registry,
+    command: Request,
+    on_event: EventHandler | None,
+    progress: dict[str, Any],
 ) -> dict[str, Any]:
     target = command.target
     if not isinstance(target, SessionTarget):
@@ -109,7 +113,9 @@ async def _request(
     if target.server is not None:
         action = "request_for"
         payload.update(server=target.server, registry=str(registry.path))
-    return await worker_request(target.session_id, action, payload, on_event=on_event)
+    return await worker_request(
+        target.session_id, action, payload, on_event=on_event, progress=progress
+    )
 
 
 async def run_command(
@@ -126,17 +132,35 @@ async def run_command(
         case ServerInfo():
             result = await execute(registry, method="server/info", **command.launch)
         case Request():
-            return request_outcome(
-                command.method, await _request(registry, command, on_event)
-            )
+            progress: dict[str, Any] = {}
+            raw = await _request(registry, command, on_event, progress)
+            return {**progress, **request_outcome(command.method, raw)}
         case Batch():
             return await execute_batch(
                 registry, requests=command.steps, on_event=on_event, **command.launch
             )
         case OpenSession():
-            result = await open_worker(registry, **command.launch)
+            result = await open_worker(registry, goals=command.goals, **command.launch)
+            if command.launch["server"] == "serena" and not command.goals:
+                result["chain_hint"] = (
+                    "For a multi-stage analysis use chain add ID GOAL [GOAL ...] before querying symbols."
+                )
         case SessionControl():
             result = await worker_request(
                 command.session_id, command.action, command.payload
             )
+            if (
+                command.action == "chain"
+                and command.payload
+                and command.payload.get("op") == "check"
+                and not result["complete"]
+            ):
+                return {
+                    "ok": False,
+                    "error": {
+                        "code": "chain_incomplete",
+                        "message": "Resolve pending goals and review blocked goals.",
+                    },
+                    "result": result,
+                }
     return {"ok": True, "result": result}

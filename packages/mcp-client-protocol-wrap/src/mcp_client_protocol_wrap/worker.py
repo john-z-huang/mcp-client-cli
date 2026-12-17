@@ -20,6 +20,7 @@ from uuid import uuid4
 from mcp_client_protocol_impl import ClientError, EventHandler
 
 from .api import Session, open_session
+from .chain import Chain
 from .registry import (
     ProtocolMode,
     RegisteredServer,
@@ -106,6 +107,8 @@ async def worker_request(
     action: str,
     payload: dict[str, Any] | None = None,
     on_event: EventHandler | None = None,
+    *,
+    progress: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Send one command to a live worker, delivering any events in order."""
     socket = _session_directory(session_id) / "control.sock"
@@ -125,6 +128,8 @@ async def worker_request(
                 while (message := await _receive(reader)) is not None:
                     match message.get("type"):
                         case "result":
+                            if progress is not None and "chain" in message:
+                                progress["chain"] = message["chain"]
                             return message["result"]
                         case "error":
                             raise ClientError(**message["error"])
@@ -151,6 +156,7 @@ async def open_worker(
     server_args: list[str] | None = None,
     mode: ProtocolMode | None = None,
     pass_env: list[str] | None = None,
+    goals: list[str] | None = None,
 ) -> dict[str, Any]:
     """Start a worker and return its status after its IPC socket is ready."""
     snapshot = registry.resolve(server, server_args=server_args, mode=mode)
@@ -190,6 +196,10 @@ async def open_worker(
                         if error.code != "session_unavailable":
                             raise
                     else:
+                        if goals is not None:
+                            status["chain"] = await worker_request(
+                                session_id, "chain", {"op": "add", "goals": goals}
+                            )
                         ready = True
                         return status
                 await asyncio.sleep(0.025)
@@ -236,6 +246,7 @@ class _Worker:
             str, tuple[dict[str, Any], asyncio.Future[dict[str, Any]]]
         ] = {}
         self.notifications: deque[dict[str, Any]] = deque(maxlen=128)
+        self.chain = Chain()
 
     def status(self) -> dict[str, Any]:
         if self.finished.is_set():
@@ -253,6 +264,7 @@ class _Worker:
                 event for event, future in self.inputs.values() if not future.done()
             ],
             "notifications": list(self.notifications),
+            **({"chain": self.chain.report()} if self.chain.goals else {}),
         }
 
     async def emit(self, event: dict[str, Any]) -> None:
@@ -349,6 +361,21 @@ class _Worker:
         match message.get("action"):
             case "status":
                 return self.status()
+            case "chain":
+                if (
+                    self.stopping.is_set()
+                    or self.session is None
+                    or self.session.closed
+                ):
+                    raise ClientError("session_closed", "Session is closing")
+                if self.active is not None:
+                    raise ClientError(
+                        "session_busy",
+                        "Wait for the active request before updating goals",
+                    )
+                report = self.chain.update(payload)
+                self.session.touch()
+                return report
             case "request":
                 return await self.request(payload, reader, writer)
             case "request_for":
@@ -371,6 +398,12 @@ class _Worker:
                 await self.finished.wait()
                 return {**self.status(), "cancelled": True}
             case "close":
+                summary = self.chain.summary()
+                if summary["pending"] and payload.get("discard_chain") is not True:
+                    raise ClientError(
+                        "chain_incomplete",
+                        f"Pending goals {summary['pending']}. Next: {summary['next']}. Continue in this session, then run chain check ID.",
+                    )
                 self.stopping.set()
                 await self.finished.wait()
                 return self.status()
@@ -392,7 +425,16 @@ class _Worker:
                 message = await _receive(reader)
             if message is not None:
                 result = await self.dispatch(message, reader, writer)
-                await _send(writer, {"type": "result", "result": result})
+                reply = {"type": "result", "result": result}
+                if self.chain.goals and message.get("action") in (
+                    "request",
+                    "request_for",
+                ):
+                    payload = message["payload"]
+                    reply["chain"] = self.chain.observe(
+                        payload["method"], payload.get("params", {}), result
+                    )
+                await _send(writer, reply)
         except ClientError as error:
             with suppress(OSError):
                 await _send(writer, {"type": "error", "error": error.as_dict()})

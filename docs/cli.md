@@ -23,6 +23,27 @@
 
 `request <server> <method>` 支持 MCP 请求以及 [`server/info` 和 `tools/schema` 两个客户端便利方法](protocol.md#客户端便利方法)。`call` 和 `request` 默认执行一次并回收连接及进程。加 `--session <id>` 可复用指定会话的下游连接。
 
+## Serena 调用链分析
+
+普通查询直接读取 `result.structuredContent.result` 中的符号。每项包含 `relative_path`、`name_path`，完整实现另有 `body` 和零基 `body_location`。CLI 不再附加第二份编号正文。需要分阶段验证调用链时，在显式会话中列出目标。已有会话可用 `chain add` 开始或追加。
+
+```bash
+/bin/bash -c 'exec mcp-client-cli session open serena --chain "$@"' _ '生成报表' '下载报表'
+/bin/bash -c 'exec mcp-client-cli call serena initial_instructions --session "$1"' _ 'CLI_ID'
+/bin/bash -c 'exec mcp-client-cli call serena find_symbol --session "$1" --json "$2"' _ 'CLI_ID' '{"relative_path":"src/report.py","name_path_pattern":"run","include_body":true}'
+/bin/bash -c 'exec mcp-client-cli chain record "$@"' _ 'CLI_ID' '1' '写出报表并返回路径' '1=save(report)' '1=return path'
+/bin/bash -c 'exec mcp-client-cli chain check "$1"' _ 'CLI_ID'
+```
+
+替换示例中的 ID、路径、目标和语句。打开会话后用 `result.session_id`，从手册确认项目。每次完整的 `find_symbol` 返回顶层 `chain.sources`，按符号数组顺序给出本会话的来源编号。同名文件和函数一起返回时，无正文项保留 `null`，有完整正文和有效位置的项仍可登记。一次性调用和批处理不参与跟踪。
+
+`chain record ID 项号 结论 来源号=语句片段 …` 只接受在该来源中恰好命中一行的连续文本。每个参数单独加引号，避免传入敏感内容。可一次引用多个调用或返回，重新登记会替换该项全部证据。结果 `goals[].evidence[]` 包含文件、符号和一基 `line`。客户端验证位置和已登记项的覆盖情况，分析者需核实引用的语义以及原题是否有遗漏。
+
+- 按 `next` 继续查下一个目标。用 `chain add ID 目标 …` 补项，`chain reopen ID 项号` 清除误记，`chain block ID 项号 原因` 标明外部阻塞。
+- `chain check ID` 仅在所有目标已验证时返回 0。上例还缺第 2 项，会返回 1、`chain_incomplete` 和明细。检查 `result.pending` 与 `result.blocked`。未建表时报 `chain_missing`。
+- 有待查项时普通 `session close ID` 会保留会话并报错。全部处理后关闭，受阻项仍为未完成。确需放弃时用 `session close ID --discard-chain`，不把放弃计为完成。
+- 进度和正文仅在客户端会话进程内存中保留。成功切换项目会使旧来源失效。关闭、取消或超时回收会话时清空。有效进度操作刷新空闲时间，总寿命不变。最多 128 项、每项 32 处证据、2048 个来源、累计 8 MiB 符号数据。超过来源限制时保留已有证据，按 `chain.notice` 拆分会话。
+
 ## 临时传递环境变量
 
 `server info`、`request`、`call`、`batch` 和 `session open` 支持重复指定 `--pass-env NAME`。客户端会将这些名称与[注册表的全局 `default_pass_env` 和服务的 `pass_env`](servers.md#启动时传递环境变量) 合并。若服务设置了 `no_default_pass_env: true`，则跳过全局列表。命令行指定的名称仅对本次启动生效。请先在调用环境中设置变量，命令行只填写变量名。
