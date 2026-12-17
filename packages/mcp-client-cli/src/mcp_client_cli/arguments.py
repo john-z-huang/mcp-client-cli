@@ -92,6 +92,31 @@ def _server_options(parser: argparse.ArgumentParser, *, reuse: bool = False) -> 
         )
 
 
+def _chain_commands(parser: argparse.ArgumentParser) -> None:
+    actions = parser.add_subparsers(dest="action", required=True)
+    for name, help_text in (
+        ("add", "start or extend the ordered list of goals"),
+        (
+            "record",
+            "verify a goal with a finding and one or more SOURCE=snippet citations",
+        ),
+        ("block", "document an external blocker without claiming completion"),
+        ("reopen", "clear the finding or blocker for one goal"),
+        ("check", "show all goals and citations, exit 1 if any are unresolved"),
+    ):
+        cmd = actions.add_parser(name, help=help_text, description=help_text)
+        cmd.add_argument("session_id")
+        if name == "add":
+            cmd.add_argument("goals", nargs="+")
+        elif name != "check":
+            cmd.add_argument("goal", type=int)
+            if name == "record":
+                cmd.add_argument("finding")
+                cmd.add_argument("citations", nargs="+", metavar="SOURCE=snippet")
+            elif name == "block":
+                cmd.add_argument("reason")
+
+
 def _parser() -> argparse.ArgumentParser:
     parser = _Parser(
         prog="mcp-client-cli",
@@ -138,16 +163,32 @@ def _parser() -> argparse.ArgumentParser:
     )
     _server_options(batch)
     _json_options(batch)
+    _chain_commands(
+        groups.add_parser("chain", help="track call-chain evidence in a session")
+    )
 
     sessions = groups.add_parser(
         "session", help="use a temporary cross-command session"
     ).add_subparsers(dest="action", required=True)
-    _server_options(sessions.add_parser("open"))
+    opening = sessions.add_parser("open")
+    _server_options(opening)
+    opening.add_argument(
+        "--chain",
+        nargs="+",
+        metavar="GOAL",
+        help="track these call-chain goals in order",
+    )
     for action in ("status", "request", "respond", "cancel", "close"):
         command = sessions.add_parser(action)
         command.add_argument("session_id")
         if action == "request":
             command.add_argument("method")
+        if action == "close":
+            command.add_argument(
+                "--discard-chain",
+                action="store_true",
+                help="abandon pending goals and close",
+            )
         if action in {"request", "respond"}:
             _json_options(command)
     return parser
@@ -213,8 +254,18 @@ def _command(args: argparse.Namespace) -> commands.Command:
         return commands.Request(_target(args), args.method, _params(args))
     if args.group == "batch":
         return commands.Batch(_launch(args), _read_json(args))
+    if args.group == "chain":
+        payload = {"op": args.action}
+        for key in ("goals", "goal", "finding", "citations", "reason"):
+            if hasattr(args, key):
+                payload[key] = getattr(args, key)
+        return commands.SessionControl(args.session_id, "chain", payload)
     if args.action == "open":
-        return commands.OpenSession(_launch(args))
+        return commands.OpenSession(_launch(args), args.chain)
+    if args.action == "close" and args.discard_chain:
+        return commands.SessionControl(
+            args.session_id, "close", {"discard_chain": True}
+        )
     if args.action == "request":
         return commands.Request(
             commands.SessionTarget(args.session_id), args.method, _params(args)

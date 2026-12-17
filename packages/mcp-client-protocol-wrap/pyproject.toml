@@ -1,6 +1,6 @@
 [project]
 name = "mcp-client-protocol-wrap"
-version = "0.0.1"
+version = "0.0.2"
 description = "Managed MCP sessions, registry, tool discovery and batch execution"
 readme = "README.md"
 requires-python = ">=3.11"

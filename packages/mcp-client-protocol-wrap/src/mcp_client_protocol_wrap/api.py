@@ -70,6 +70,7 @@ class Session:
         self._closing = False
         self._loop = asyncio.get_running_loop()
         self._deadline = self._loop.time() + self._config.max_session_age
+        self.touch()
         self._actor = asyncio.create_task(self._serve())
         self._actor.add_done_callback(self._finish)
 
@@ -164,17 +165,24 @@ class Session:
         self._active = None
         self._ended.set()
 
+    def touch(self) -> None:
+        """Count local analysis activity without extending the hard deadline."""
+        self._idle_deadline = self._loop.time() + self._config.idle_timeout
+
     async def _serve(self) -> None:
         from .connection import connect
 
-        idle_deadline = self._loop.time() + self._config.idle_timeout
         async with AsyncExitStack() as stack:
             connection = None
             while True:
                 try:
-                    async with asyncio.timeout_at(min(idle_deadline, self._deadline)):
+                    async with asyncio.timeout_at(
+                        min(self._idle_deadline, self._deadline)
+                    ):
                         call = await self._queue.get()
                 except TimeoutError:
+                    if self._loop.time() < min(self._idle_deadline, self._deadline):
+                        continue
                     return
                 if call.result.cancelled():
                     continue
@@ -260,7 +268,7 @@ class Session:
                     call.result.remove_done_callback(self._cancel_call)
                     self._operation = None
                     self._active = None
-                idle_deadline = self._loop.time() + self._config.idle_timeout
+                self.touch()
 
 
 @asynccontextmanager
